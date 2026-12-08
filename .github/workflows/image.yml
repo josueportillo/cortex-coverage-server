@@ -42,7 +42,7 @@ jobs:
           docker rm -f ccs
 
       - name: Vulnerability scan (fails on high or critical)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: cortex-coverage-server:ci
           severity: HIGH,CRITICAL
