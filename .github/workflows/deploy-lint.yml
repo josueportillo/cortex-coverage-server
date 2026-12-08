@@ -1,0 +1,48 @@
+name: deploy-lint
+
+# Each check runs only once its folder has content (Compose in M2, Helm in M3, Terraform in M4).
+on:
+  pull_request:
+    paths: ['deploy/**', '.github/workflows/deploy-lint.yml']
+  push:
+    branches: [main]
+    paths: ['deploy/**']
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compose config
+        if: hashFiles('deploy/compose/compose.yaml') != ''
+        run: docker compose -f deploy/compose/compose.yaml config --quiet
+
+      - uses: azure/setup-helm@v4
+        if: hashFiles('deploy/helm/**/Chart.yaml') != ''
+      - name: Helm lint and kubeconform
+        if: hashFiles('deploy/helm/**/Chart.yaml') != ''
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
+          for chart in deploy/helm/*/; do
+            helm lint "$chart"
+            helm template ci "$chart" | ./kubeconform -strict -summary -
+          done
+
+      - uses: hashicorp/setup-terraform@v3
+        if: hashFiles('deploy/terraform/**/*.tf') != ''
+      - name: Terraform fmt and validate
+        if: hashFiles('deploy/terraform/**/*.tf') != ''
+        run: |
+          terraform fmt -check -recursive deploy/terraform
+          for dir in deploy/terraform/examples/*/; do
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+          done
+
+      - name: Nothing to lint yet
+        if: hashFiles('deploy/compose/compose.yaml', 'deploy/helm/**/Chart.yaml', 'deploy/terraform/**/*.tf') == ''
+        run: echo "::notice::deploy/ has no Compose, Helm or Terraform files yet (they arrive in M2 to M4)."

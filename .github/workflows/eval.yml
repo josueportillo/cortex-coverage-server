@@ -1,0 +1,43 @@
+name: eval
+
+# Runs the 57-case eval set against catalog models with real provider keys. This spends real
+# API credit, so it only runs by hand. Scaffold: the runner arrives with the M1 server core,
+# and provider keys are added as repo secrets once you choose providers:
+# ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, DEEPSEEK_API_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Catalog model ids to evaluate, comma-separated (empty = every model with a key)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Providers with a key
+        id: keys
+        run: |
+          found=""
+          for p in ANTHROPIC OPENAI GEMINI DEEPSEEK; do
+            v="${p}_API_KEY"; [ -n "${!v}" ] && found="$found ${p,,}"
+          done
+          echo "providers=${found# }" >> "$GITHUB_OUTPUT"
+          if [ -z "$found" ]; then
+            echo "::notice::No provider keys are stored as repo secrets yet, so there is nothing to evaluate."
+          fi
+      - name: Run the eval set
+        if: steps.keys.outputs.providers != ''
+        run: |
+          echo "::notice::Providers with keys: ${{ steps.keys.outputs.providers }}. Requested models: '${{ inputs.models }}'."
+          echo "::warning::The eval runner arrives with the M1 server core; nothing was run."

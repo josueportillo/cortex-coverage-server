@@ -1,0 +1,68 @@
+name: upstream-watch
+
+# Weekly: compare web/ (UPSTREAM) with cortex-reports and keep one issue listing what to port.
+# Needs a fine-grained, read-only token for josueportillo/cortex-reports (Contents: read),
+# stored in this repo as the secret UPSTREAM_TOKEN.
+on:
+  schedule:
+    - cron: '0 12 * * 1' # Mondays 12:00 UTC
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: cortex-reports branch or commit to compare with
+        required: false
+        default: main
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    env:
+      UPSTREAM_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
+      REF: ${{ inputs.ref || 'main' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Token present
+        if: env.UPSTREAM_TOKEN == ''
+        run: echo "::warning::UPSTREAM_TOKEN is not set, so cortex-reports cannot be read. Add it under Settings > Secrets."
+      - uses: actions/checkout@v4
+        if: env.UPSTREAM_TOKEN != ''
+      - uses: actions/checkout@v4
+        if: env.UPSTREAM_TOKEN != ''
+        with:
+          repository: josueportillo/cortex-reports
+          token: ${{ secrets.UPSTREAM_TOKEN }}
+          ref: ${{ env.REF }}
+          fetch-depth: 0
+          path: .upstream
+      - uses: actions/setup-node@v4
+        if: env.UPSTREAM_TOKEN != ''
+        with:
+          node-version-file: .nvmrc
+      - name: Compare and update the issue
+        if: env.UPSTREAM_TOKEN != ''
+        run: |
+          node scripts/sync-upstream.mjs --source .upstream --ref HEAD --check --json > report.json
+          title="Upstream changes to port from cortex-reports"
+          existing=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          node -e '
+            const r = require("./report.json");
+            const row = c => `- [ ] \`${c.short}\` ${c.subject}`;
+            const out = r.upToDate || (!r.webOnly.length && !r.serverContract.length)
+              ? "UP_TO_DATE"
+              : [`cortex-reports \`${process.env.REF}\` is at \`${r.to.slice(0,7)}\`; web/ was last synced from \`${(r.from||"").slice(0,7) || "never"}\`.`,
+                 "", "### Web only (port by syncing)", ...(r.webOnly.map(row).length ? r.webOnly.map(row) : ["- none"]),
+                 "", "### Server contract changed (needs work in server/)", ...(r.serverContract.map(row).length ? r.serverContract.map(row) : ["- none"]),
+                 "", "Port with `node scripts/sync-upstream.mjs --source ../cortex-reports --ref <commit>`, then a `Port: <feature>` pull request."].join("\n");
+            require("fs").writeFileSync("body.md", out);
+          '
+          if grep -q '^UP_TO_DATE$' body.md; then
+            echo "web/ is up to date."
+            [ -n "$existing" ] && gh issue close "$existing" --comment "web/ is up to date with cortex-reports."
+            exit 0
+          fi
+          if [ -n "$existing" ]; then gh issue edit "$existing" --body-file body.md
+          else gh issue create --title "$title" --body-file body.md; fi

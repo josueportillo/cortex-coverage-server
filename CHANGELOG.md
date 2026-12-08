@@ -20,4 +20,6 @@ upstream commit they came from, for example `(upstream c333175)`.
   provides the API behind them.
 - `scripts/sync-upstream.mjs` to copy `webapp/` from `cortex-reports`, record the commit in
   `UPSTREAM`, and draft changelog lines.
+- CI workflows: `ci`, `image` (smoke test, Trivy, SBOM; push and sign on tags),
+  `deploy-lint`, `eval` (scaffold, no provider keys yet) and `upstream-watch`; Dependabot.
 - Dockerfile for a non-root `linux/amd64` and `linux/arm64` image.
