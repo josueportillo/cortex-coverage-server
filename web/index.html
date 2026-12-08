@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cortex Coverage Assessment</title>
+<meta name="claude:search" content="A web app that assesses SIEM use cases against the Cortex XSIAM analytics alert catalog. Upload a spreadsheet of detection rules, confirm which columns hold the name, description and query, then Claude judges each rule as full, partial or no coverage and suggests XSIAM correlation rules, BIOCs or Threat Intel Management tasks for the gaps. Green, professional dashboard look with a light and dark theme.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: professional security tool, calm and precise, like a vendor console
+   IDEA: an assessment console that walks rule files through a coverage funnel
+   PICTURE: the step rail and the live results ledger are the picture
+   COLOUR and TYPE: Cortex greens (deep #0a3d2a, brand #00b36b, mint accents); IBM Plex Sans + Mono
+   LAYOUT: top bar with KB status and theme toggle, step rail, one working panel per step */
+:root{
+  --g900:#062a1d;--g800:#0a3d2a;--g700:#0d5a3c;--g600:#008a52;--g500:#00b36b;--g400:#2fd18c;--g100:#dff7ea;--g50:#f1fbf5;
+  --bg:#f5f8f6;--panel:#ffffff;--panel2:#f0f5f2;--ink:#0f1f18;--mute:#5a6e64;--line:#dbe5df;--accent:var(--g600);--accentInk:#fff;
+  --full:#0a8a4e;--partial:#b86b00;--none:#c0303f;--na:#64748b;--err:#c0303f;
+  --fullBg:#e3f6ec;--partialBg:#fdf1dd;--noneBg:#fbe5e8;--naBg:#edf0f4;
+  --shadow:0 1px 2px rgba(6,42,29,.06),0 4px 16px rgba(6,42,29,.06);
+}
+:root[data-theme=dark]{
+  --bg:#07130e;--panel:#0d1d16;--panel2:#11261d;--ink:#e4f1ea;--mute:#8fa89b;--line:#1d3a2c;--accent:var(--g500);--accentInk:#03150d;
+  --full:#3ddc93;--partial:#ffb648;--none:#ff7a87;--na:#9aa8b8;
+  --fullBg:#0f3322;--partialBg:#33240a;--noneBg:#3a1318;--naBg:#1a2330;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--g400);outline-offset:2px}
+.top{background:linear-gradient(120deg,var(--g900),var(--g800) 60%,var(--g700));color:#eafaf2;padding:14px max(3vw,16px);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:.1px}
+.brand svg{flex:none}
+.brand small{display:block;font-weight:400;font-size:12.5px;color:#a9d9c0}
+.kb{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:6px 8px 6px 12px}
+.dot{width:9px;height:9px;border-radius:50%;background:#9aa;flex:none}.dot.ok{background:var(--g400)}.dot.warn{background:#ffb648}.dot.bad{background:#ff7a87}
+.kb button,.tbtn{background:rgba(255,255,255,.12);border:0;border-radius:999px;color:#fff;padding:6px 12px;min-height:32px;cursor:pointer;font-size:13px}
+.kb button:hover,.tbtn:hover{background:rgba(255,255,255,.2)}
+.tbtn{display:flex;align-items:center;gap:6px}
+.rail{display:flex;gap:6px;padding:14px max(3vw,16px) 0;flex-wrap:wrap}
+.step{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--mute);font-size:14px;font-weight:500}
+.step b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--panel2);font-size:12px}
+.step.on{color:var(--ink);border-color:var(--accent)}.step.on b{background:var(--accent);color:var(--accentInk)}
+.step.done b{background:var(--g100);color:var(--g700)}:root[data-theme=dark] .step.done b{background:var(--g800);color:var(--g400)}
+main{padding:16px max(3vw,16px) 64px;max-width:1440px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:clamp(18px,2.4vw,28px);margin-bottom:16px}
+h1{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 8px;text-wrap:balance}
+h2{font-size:20px;margin:0 0 6px}
+h3{font-size:15px;margin:18px 0 6px}
+p.lead{color:var(--mute);margin:0 0 18px;max-width:75ch}
+.drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:clamp(24px,5vw,56px);text-align:center;background:var(--panel2);cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--g50)}:root[data-theme=dark] .drop:hover,:root[data-theme=dark] .drop.over{background:#0f2a1e}
+.drop strong{display:block;font-size:18px;margin:10px 0 4px}
+.drop span{color:var(--mute);font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accentInk)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px;border-radius:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px;margin:8px 0 4px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.field small{color:var(--mute);font-weight:400}
+select,input[type=text],input[type=search]{width:100%;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:0 10px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:14px;background:var(--panel)}
+.chip input{accent-color:var(--g600);width:16px;height:16px}
+.chip.on{border-color:var(--accent);background:var(--g50)}:root[data-theme=dark] .chip.on{background:#0f2a1e}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--g100);color:var(--g700);margin-left:6px}
+:root[data-theme=dark] .tag{background:var(--g800);color:var(--g400)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12.5px;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+.prev td{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{font-size:13px;color:var(--mute)}
+.warnbox{border:1px solid #f2c98a;background:var(--partialBg);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+.errbox{border:1px solid #f0a3ab;background:var(--noneBg);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+.okbox{border:1px solid #9fdcbc;background:var(--fullBg);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+.prog{height:10px;border-radius:999px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--g600),var(--g400));transition:width .3s}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin:4px 0 16px}
+.stat{border-radius:12px;padding:14px 16px;border:1px solid var(--line);background:var(--panel2)}
+.stat b{display:block;font-size:30px;line-height:1.1}
+.stat span{font-size:13px;color:var(--mute)}
+.stat.full b{color:var(--full)}.stat.partial b{color:var(--partial)}.stat.none b{color:var(--none)}.stat.na b{color:var(--na)}
+.bar{display:flex;height:12px;border-radius:999px;overflow:hidden;margin:4px 0 18px;background:var(--panel2)}
+.bar i{display:block;height:100%}
+.v{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.v.full{background:var(--fullBg);color:var(--full)}.v.partial{background:var(--partialBg);color:var(--partial)}.v.none{background:var(--noneBg);color:var(--none)}.v.not_assessable{background:var(--naBg);color:var(--na)}.v.error{background:var(--noneBg);color:var(--err)}.v.pending{background:var(--panel2);color:var(--mute)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.filters button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px}
+.filters button[aria-pressed=true]{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
+.filters input{flex:1 1 220px;width:auto}
+.res tr.main td:first-child{width:52px;color:var(--mute);font-family:"IBM Plex Mono",monospace;font-size:13px}
+.res tr.main{cursor:pointer}.res tr.main:hover td{background:var(--panel2)}
+.nm{font-weight:600;display:block}
+.sub{display:block;color:var(--mute);font-size:12.5px}
+.al b{display:block;font-weight:600}
+.al span{display:block;color:var(--mute);font-size:12.5px}
+.al+.al{margin-top:6px}
+.detail td{background:var(--panel2);padding:16px 18px}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+.dgrid h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}
+.sugg{border:1px solid var(--line);border-left:4px solid var(--g500);border-radius:10px;padding:14px;background:var(--panel)}
+.sugg .kind{font-size:12px;font-weight:700;color:var(--g600)}:root[data-theme=dark] .sugg .kind{color:var(--g400)}
+.sugg ol{margin:6px 0;padding-left:20px}
+pre{background:#071a12;color:#c9f2dc;border-radius:9px;padding:12px;overflow-x:auto;font:13px/1.5 "IBM Plex Mono",monospace;margin:8px 0 0;white-space:pre}
+.copy{float:right}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;font-size:13.5px}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
+.hidden{display:none!important}
+.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 0.8s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}.prog i{transition:none}}
+.foot{color:var(--mute);font-size:12.5px;margin-top:24px}
+.setup{margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2);font-size:13.5px}
+.setup input{margin:6px 0}
+.modal{position:fixed;inset:0;background:rgba(3,12,8,.55);display:grid;place-items:center;z-index:50;padding:16px}
+.mbox{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(860px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px}
+.mbox.wide{width:min(1200px,100%)}
+.mhead{display:flex;align-items:center;gap:10px;margin-bottom:8px;position:sticky;top:-18px;background:var(--panel);padding-top:4px;z-index:1}
+.mhead h2{margin:0}
+.vsteps{list-style:none;padding:0;margin:8px 0 12px;font-size:14px}
+.vsteps li{display:flex;gap:8px;align-items:center;padding:3px 0;color:var(--mute)}
+.vsteps li.done{color:var(--ink)}.vsteps li.done::before{content:"✓";color:var(--full);font-weight:700;width:16px}
+.vsteps li.run{color:var(--ink);font-weight:600}.vsteps li.todo::before{content:"○";width:16px}
+.vsteps li.fail{color:var(--err)}.vsteps li.fail::before{content:"!";font-weight:700;width:16px}
+.vbadge{display:inline-block;font-weight:700;padding:4px 12px;border-radius:999px;font-size:14px}
+.vbadge.valid{background:var(--fullBg);color:var(--full)}.vbadge.valid_with_warnings{background:var(--partialBg);color:var(--partial)}.vbadge.invalid{background:var(--noneBg);color:var(--none)}
+.issue{border:1px solid var(--line);border-left:4px solid var(--na);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px}
+.issue.error{border-left-color:var(--none)}.issue.warning{border-left-color:var(--partial)}.issue.info{border-left-color:var(--g500)}
+.issue small{color:var(--mute)}
+.vline{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.preview{width:100%;height:62vh;border:1px solid var(--line);border-radius:10px;background:#fff}
+.sample{margin-top:14px;border:1px dashed var(--line);border-radius:10px;padding:12px;background:var(--panel2)}
+.sample textarea{min-height:90px;font:12.5px/1.45 "IBM Plex Mono",monospace}
+.fmap td,.fmap th{font-size:13px}
+.sugg.tim{border-left-color:#fa582d}.sugg.tim .kind{color:#d9480f}
+.brandBtn{background:none;border:0;padding:0;color:inherit;cursor:pointer;text-align:left}
+.details{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px;margin:0 0 18px}
+.details .wide{grid-column:1/-1}
+textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:8px 10px;font-size:15px;resize:vertical}
+.req{color:var(--none)}
+input.bad,select.bad{border-color:var(--none);box-shadow:0 0 0 2px var(--noneBg)}
+.hero{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+.hero h1{margin-bottom:4px}
+.hfilters{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 12px}
+.hfilters input{flex:1 1 280px;width:auto}.hfilters select{flex:0 1 240px;width:auto}
+.reps td{vertical-align:middle}
+.reps tr.rr{cursor:pointer}.reps tr.rr:hover td{background:var(--panel2)}
+.mini{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--panel2);width:140px;max-width:100%;margin-top:6px}
+.mini i{display:block;height:100%}
+.cnt{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.cnt b{font-weight:600}
+.siemTag{display:inline-block;font-size:12.5px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);white-space:nowrap}
+.loc{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;background:var(--partialBg);color:var(--partial);margin-left:6px}
+.btn.danger{color:var(--none)}.btn.danger.arm{background:var(--none);border-color:var(--none);color:#fff}
+.empty{text-align:center;padding:40px 16px;color:var(--mute)}
+.empty strong{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.summ{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute);margin:-4px 0 10px}
+.summ b{color:var(--ink)}
+@media(max-width:600px){
+  .kb{margin-left:0;width:100%}
+  .stack thead{display:none}.stack tr{display:grid;padding:8px 0}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:7.5em}
+  .stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:12px}
+  .stack tr.main{border-bottom:1px solid var(--line)}
+  .res tr.main td:first-child{width:auto}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="brand brandBtn" id="homeLink" type="button" title="All reports">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#00b36b"/><path d="M9 17a8 8 0 1 1 8 8" stroke="#062a1d" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="17" cy="17" r="3" fill="#062a1d"/></svg>
+    <div>Cortex Coverage Assessment<small>SIEM use cases vs. XSIAM analytics alerts</small></div>
+  </button>
+  <div class="kb" id="kbBox"><span class="dot" id="kbDot"></span><span id="kbText">Loading knowledge base…</span><button id="kbCheck" type="button">Check for updates</button></div>
+  <button class="tbtn" id="themeBtn" type="button" aria-label="Toggle light or dark theme"><span id="themeIcon">☾</span><span id="themeLbl">Dark</span></button>
+</header>
+<nav class="rail hidden" id="rail" aria-label="Steps">
+  <div class="step on" data-s="1"><b>1</b>Upload</div>
+  <div class="step" data-s="2"><b>2</b>Map columns</div>
+  <div class="step" data-s="3"><b>3</b>Assess</div>
+  <div class="step" data-s="4"><b>4</b>Results</div>
+</nav>
+<main>
+  <section id="s0">
+    <div class="card">
+      <div class="hero"><div><h1>Assessment reports</h1><p class="lead" style="margin:0">Search and reopen earlier coverage reports, or start a new assessment from a customer's SIEM use-case export.</p></div><span class="spacer"></span><button class="btn primary" id="hNew" type="button">+ New assessment</button></div>
+      <div class="hfilters"><input type="search" id="hq" placeholder="Search by customer, report name, description or file" aria-label="Search reports"><select id="hSiem" aria-label="Filter by origin SIEM"><option value="">All SIEMs</option></select></div>
+      <div id="hNote"></div>
+      <p class="note" id="hCount"></p>
+      <div class="scroll"><table class="reps stack" id="hTbl"><thead><tr><th>Customer</th><th>Report</th><th>Origin SIEM</th><th>Coverage</th><th>Assessed</th><th></th></tr></thead><tbody id="hBody"><tr><td colspan="6" class="note"><span class="spin"></span> Loading reports…</td></tr></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="s1" class="card hidden">
+    <h1>Assess a customer's SIEM use cases</h1>
+    <p class="lead">Name the report, pick the SIEM the rules come from, then upload its use-case export. Each rule is judged by intent against the Cortex XSIAM analytics alert catalog, not by name. Rules with no coverage get a suggested correlation rule, BIOC, or XTI / TIM task for indicator and threat-intel use cases.</p>
+    <h3 style="margin-top:0">Report details</h3>
+    <div class="details">
+      <div class="field"><label for="cust">Customer name <span class="req">*</span></label><input type="text" id="cust" list="custList" autocomplete="off" placeholder="e.g. Banco Central"><datalist id="custList"></datalist></div>
+      <div class="field"><label for="siem">Origin SIEM <span class="req">*</span></label><select id="siem"><option value="">Select the SIEM the rules come from…</option></select></div>
+      <div class="field hidden" id="siemOtherBox"><label for="siemOther">SIEM name <span class="req">*</span></label><input type="text" id="siemOther" placeholder="Name of the SIEM"></div>
+      <div class="field hidden" id="modelBox"><label for="model">Model</label><select id="model"><optgroup label="Claude (your Claude plan)"><option value="sonnet">Sonnet: faster, uses less of your plan</option><option value="opus">Opus: strongest, about twice as slow</option></optgroup><optgroup label="DeepSeek (your DeepSeek API key, billed by DeepSeek)"><option value="deepseek-flash">DeepSeek Flash: cheapest</option><option value="deepseek-v4-pro">DeepSeek V4 Pro: stronger</option></optgroup></select>
+        <div id="dsSetup" class="setup hidden"></div></div>
+      <div class="field hidden" id="effortBox"><label for="effort">Effort</label><select id="effort"></select><small class="note" id="effortNote"></small></div>
+      <div class="field"><label for="rname">Report name <small>(optional)</small></label><input type="text" id="rname" placeholder="e.g. Q4 migration baseline"></div>
+      <div class="field wide"><label for="rdesc">Description <small>(optional)</small></label><textarea id="rdesc" placeholder="Scope, context or notes for whoever reads this report later"></textarea></div>
+    </div>
+    <div id="detErr"></div>
+    <h3>Use-case file</h3>
+    <label class="drop" id="drop" for="file">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="color:var(--g500)"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <strong>Drop an .xlsx, .xls or .csv file here</strong>
+      <span>or click to choose a file. The file is read in your browser.</span>
+    </label>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv,.tsv" class="hidden">
+    <div id="fileErr"></div>
+    <div class="row hidden" id="contRow" style="margin-top:14px"><span class="note" id="contNote"></span><span class="spacer"></span><button class="btn primary" id="contBtn" type="button">Continue to column mapping</button></div>
+  </section>
+
+  <section id="s2" class="card hidden">
+    <div class="row"><div><h2 id="fileName">Map columns</h2><p class="lead" id="fileMeta" style="margin-bottom:8px"></p></div><span class="spacer"></span><button class="btn sm" id="restart1" type="button">Edit details or file</button></div>
+    <div class="summ" id="detSumm"></div>
+    <div class="row" id="sheetRow" style="margin-bottom:10px"></div>
+    <h3>Detected fields</h3>
+    <p class="note" style="margin:0 0 6px">These were matched from the header names. Change any that are wrong.</p>
+    <div class="map" id="mapBox"></div>
+    <h3>Extra context columns</h3>
+    <p class="note" style="margin:0 0 8px">Tick any other column you want the analysis to read, such as severity, owner notes or MITRE mapping.</p>
+    <div class="chips" id="extraBox"></div>
+    <h3>Preview <span class="note" id="prevNote"></span></h3>
+    <div class="scroll"><table class="prev" id="prevTbl"></table></div>
+    <div class="row" style="margin-top:18px"><span class="spacer"></span><button class="btn primary" id="startBtn" type="button">Start assessment</button></div>
+    <div id="mapErr"></div>
+  </section>
+
+  <section id="s3" class="card hidden">
+    <h2>Assessing <span id="aCount"></span> use cases</h2>
+    <p class="lead" id="aStage">Preparing…</p>
+    <div class="prog"><i id="aBar"></i></div>
+    <p class="note" id="aDetail" style="margin-top:8px"></p>
+    <div id="aErr"></div>
+    <div class="row" style="margin-top:12px"><button class="btn sm" id="cancelBtn" type="button">Stop</button></div>
+  </section>
+
+  <section id="s4" class="hidden">
+    <div class="card">
+      <div class="row"><div><h1 id="rTitle">Coverage report</h1><div class="summ" id="rSumm" style="margin:2px 0 6px"></div><p id="rDesc" style="margin:0 0 6px;max-width:80ch"></p><p class="note" id="rMeta" style="margin:0"></p></div><span class="spacer"></span>
+        <div class="row" style="align-self:flex-start"><button class="btn sm" id="allBtn" type="button">← All reports</button><button class="btn sm" id="expCsv" type="button">Export CSV</button><button class="btn sm" id="expJson" type="button">Export JSON</button><button class="btn sm primary" id="infoBtn" type="button">Infographic report</button><button class="btn sm" id="newBtn" type="button">New assessment</button></div></div>
+      <div id="saveMsg"></div>
+      <div id="dlMsg"></div>
+    </div>
+    <div class="card">
+      <div class="stats" id="stats"></div>
+      <div class="bar" id="bar" aria-hidden="true"></div>
+      <div class="filters" role="toolbar" aria-label="Filter results">
+        <button data-f="all" aria-pressed="true">All</button><button data-f="full" aria-pressed="false">Full</button><button data-f="partial" aria-pressed="false">Partial</button><button data-f="none" aria-pressed="false">None</button><button data-f="not_assessable" aria-pressed="false">Not assessable</button><button data-f="error" aria-pressed="false" id="errFilter" class="hidden">Errors</button>
+        <input type="search" id="q" placeholder="Search use cases, alerts or reasoning" aria-label="Search results">
+        <span id="retryBox" class="hidden row" style="gap:6px"><select id="retryModel" aria-label="Model for the retry" style="width:auto;min-height:36px"></select><select id="retryEffort" aria-label="Effort for the retry" style="width:auto;min-height:36px"></select><button id="retryBtn" type="button">Retry failed</button></span>
+      </div>
+      <p class="note" id="rCount"></p>
+      <div class="scroll"><table class="res stack" id="resTbl"><thead><tr><th>#</th><th>Use case</th><th>Verdict</th><th>Cortex alerts</th><th>Reasoning</th></tr></thead><tbody id="resBody"></tbody></table></div>
+      <p class="foot">Verdicts follow the coverage criteria: full means Cortex catches everything the rule catches; partial means same intent with a stated gap; none means no analytics alert detects the behavior. Suggested XQL is a draft for an analyst to validate in XSIAM before use. Click a row for details.</p>
+    </div>
+  </section>
+</main>
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="mbox" id="mBox"><div class="mhead"><h2 id="mTitle"></h2><span class="spacer"></span><button class="btn sm" id="mClose" type="button" aria-label="Close">✕</button></div><div id="mBody"></div></div></div>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/pptxgen.bundle.js" defer></script>
+<script src="infographic.js"></script>
+<script src="local-claude.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

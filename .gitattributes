@@ -1,0 +1,4 @@
+# Keep web/ byte-identical to cortex-reports/webapp on every OS.
+web/** -text
+* text=auto eol=lf
+*.png binary

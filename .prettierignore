@@ -1,0 +1,6 @@
+# web/ is a byte-for-byte copy of cortex-reports/webapp: never reformat it here.
+web/
+node_modules/
+dist/
+package-lock.json
+CHANGELOG.md

@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+# M0 image: the server skeleton plus the browser app. M2 adds Chromium for PDF export.
+
+FROM node:22-bookworm-slim AS build
+WORKDIR /src
+COPY package.json package-lock.json ./
+COPY server/package.json server/
+RUN npm ci --workspaces --include-workspace-root
+COPY server/ server/
+RUN npm run build && npm prune --omit=dev --workspaces --include-workspace-root
+
+FROM node:22-bookworm-slim AS runtime
+ENV NODE_ENV=production \
+    CCA_HOST=0.0.0.0 \
+    CCA_PORT=8080 \
+    CCA_WEB_DIR=/app/web \
+    CCA_PUBLIC_DIR=/app/server/public
+WORKDIR /app
+COPY --from=build /src/node_modules ./node_modules
+COPY --from=build /src/server/package.json ./server/
+COPY --from=build /src/server/dist ./server/dist
+COPY server/public ./server/public
+COPY web ./web
+USER node
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+  CMD node -e "fetch('http://127.0.0.1:'+process.env.CCA_PORT+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+CMD ["node", "server/dist/index.js"]

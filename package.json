@@ -1,0 +1,25 @@
+{
+  "name": "cortex-coverage-server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Self-hosted, multi-provider edition of the Cortex Coverage Assessment app",
+  "workspaces": [
+    "server"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm run build -w server",
+    "dev": "npm run dev -w server",
+    "start": "npm run start -w server",
+    "typecheck": "npm run typecheck -w server",
+    "test": "npm test -w server && node --test \"scripts/*.test.mjs\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "sync-upstream": "node scripts/sync-upstream.mjs"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.0"
+  }
+}

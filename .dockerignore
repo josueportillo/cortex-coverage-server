@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+**/node_modules
+**/dist
+deploy
+docs
+scripts
+*.md
+secrets
+data
