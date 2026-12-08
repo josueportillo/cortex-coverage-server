@@ -11,6 +11,10 @@ upstream commit they came from, for example `(upstream c333175)`.
 
 ### Added
 
+- Optional row filter on the Map columns step: pick a column and tick which of its values
+  to assess (for example Status = Active), with value counts and a live row count; the
+  filter is shown on the report header and saved in the JSON export (upstream 8051161).
+
 - Repository scaffold (M0): TypeScript server skeleton that serves the browser app with
   `/healthz` and `/readyz`, a placeholder capability shim, and `/api` answering
   `not_implemented` until M1.
