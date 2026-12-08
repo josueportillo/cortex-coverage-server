@@ -208,7 +208,7 @@ function loadSheet(n){
   const used=[...Array(width).keys()].filter(c=>rows.slice(h).some(r=>String(r[c]??'').trim()));
   HEADER=used.map(c=>String(rows[h][c]||'').trim()||('Column '+XLSX.utils.encode_col(c)));
   ROWS=rows.slice(h+1).map(r=>used.map(c=>String(r[c]??'').trim())).filter(r=>r.some(Boolean));
-  autoMap();renderMap();
+  autoMap();resetRowFilter();renderMap();
   $('#fileName').textContent=FILE;
   $('#fileMeta').textContent=`${ROWS.length} rows · ${HEADER.length} columns${WB.SheetNames.length>1?' · sheet "'+n+'"':''}`;
 }
@@ -224,7 +224,7 @@ function autoMap(){
 function renderMap(){
   $('#mapBox').innerHTML=ROLES.map(r=>`<div class="field"><label for="m_${r.k}">${r.label}${r.req?'':' <small>(optional)</small>'}${MAP[r.k]!==undefined?'<span class="tag">auto</span>':''}</label><select id="m_${r.k}" data-k="${r.k}"><option value="">— none —</option>${HEADER.map((h,i)=>`<option value="${i}" ${MAP[r.k]===i?'selected':''}>${esc(h)}</option>`).join('')}</select></div>`).join('');
   document.querySelectorAll('#mapBox select').forEach(s=>s.addEventListener('change',()=>{const v=s.value;if(v==='')delete MAP[s.dataset.k];else{MAP[s.dataset.k]=+v;EXTRA.delete(+v);}s.previousElementSibling.querySelector('.tag')?.remove();renderExtra();renderPrev();}));
-  renderExtra();renderPrev();
+  renderExtra();renderRowFilter();renderPrev();
 }
 function renderExtra(){
   const mapped=new Set(Object.values(MAP));
@@ -234,9 +234,39 @@ function renderExtra(){
 }
 function renderPrev(){
   const cols=[...ROLES.filter(r=>MAP[r.k]!==undefined).map(r=>[r.label,MAP[r.k]]),...[...EXTRA].map(i=>[HEADER[i],i])];
-  $('#prevNote').textContent=`(first 5 of ${ROWS.length} rows, columns the analysis will read)`;
-  $('#prevTbl').innerHTML=`<thead><tr>${cols.map(c=>`<th>${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${ROWS.slice(0,5).map(r=>`<tr>${cols.map(c=>`<td title="${esc(r[c[1]])}">${esc(r[c[1]])}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  const FR=fRows();$('#prevNote').textContent=`(first 5 of ${FR.length} rows${ROWF.col!==null?` after the filter, out of ${ROWS.length}`:''}, columns the analysis will read)`;
+  $('#prevTbl').innerHTML=`<thead><tr>${cols.map(c=>`<th>${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${FR.slice(0,5).map(r=>`<tr>${cols.map(c=>`<td title="${esc(r[c[1]])}">${esc(r[c[1]])}</td>`).join('')}</tr>`).join('')}</tbody>`;
 }
+/* ---------------- optional row filter (e.g. only rules whose Status is Active) ---------------- */
+const ROWF={col:null,vals:new Set(),q:''};
+const BLANK='(blank)';
+const cellVal=(r,c)=>r[c]===''?BLANK:r[c];
+const rowPass=r=>ROWF.col===null||ROWF.vals.has(cellVal(r,ROWF.col));
+const fRows=()=>ROWF.col===null?ROWS:ROWS.filter(rowPass);
+function colValues(c){const m=new Map();ROWS.forEach(r=>{const v=cellVal(r,c);m.set(v,(m.get(v)||0)+1);});return [...m].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0])));}
+function resetRowFilter(){ROWF.col=null;ROWF.vals=new Set();ROWF.q='';}
+function renderRowFilter(){
+  const sel=`<div class="field" style="max-width:340px"><label for="rfCol">Filter by column <small>(optional)</small></label><select id="rfCol"><option value="">No filter: assess every row</option>${HEADER.map((h,i)=>`<option value="${i}" ${ROWF.col===i?'selected':''}>${esc(h)}</option>`).join('')}</select></div>`;
+  let body='';
+  if(ROWF.col!==null){
+    const vals=colValues(ROWF.col),many=vals.length>200,q=ROWF.q.toLowerCase();
+    const shown=vals.filter(([v])=>!q||String(v).toLowerCase().includes(q)).slice(0,300);
+    body=`<div class="row" style="margin:10px 0 8px"><span class="note">${vals.length} distinct values. Tick the ones to assess.</span><span class="spacer"></span>${vals.length>12?`<input type="search" id="rfQ" placeholder="Find a value" value="${esc(ROWF.q)}" style="width:220px;min-height:34px" aria-label="Find a value">`:''}<button class="btn sm" type="button" id="rfAll">Select all${q?' shown':''}</button><button class="btn sm" type="button" id="rfNone">Clear</button></div>
+<div class="chips" id="rfVals">${shown.map(([v,n])=>`<label class="chip ${ROWF.vals.has(v)?'on':''}"><input type="checkbox" data-v="${esc(v)}" ${ROWF.vals.has(v)?'checked':''}>${v===BLANK?'<i>(blank)</i>':esc(String(v).slice(0,80))} <small class="note">${n}</small></label>`).join('')||'<span class="note">No value matches.</span>'}</div>${many&&shown.length<vals.filter(([v])=>!q||String(v).toLowerCase().includes(q)).length?'<p class="note">Showing the first 300; use Find to narrow.</p>':''}`;
+  }
+  const n=fRows().length;
+  $('#rfBox').innerHTML=sel+body+`<p class="note" id="rfCount" style="margin:8px 0 0">${ROWF.col===null?`All ${ROWS.length} rows will be assessed.`:`<b>${n}</b> of ${ROWS.length} rows will be assessed${n?'':' (pick at least one value)'}.`}</p>`;
+  $('#rfCol').addEventListener('change',e=>{ROWF.col=e.target.value===''?null:+e.target.value;ROWF.vals=new Set();ROWF.q='';
+    if(ROWF.col!==null){const v=colValues(ROWF.col);const act=v.find(([x])=>/^(active|enabled?|activo|habilitad[oa]|on|yes|s[ií]|true|production|prod)$/i.test(String(x).trim()));if(act)ROWF.vals.add(act[0]);}
+    renderRowFilter();renderPrev();$('#mapErr').innerHTML='';});
+  $('#rfQ')?.addEventListener('input',e=>{ROWF.q=e.target.value;const pos=e.target.selectionStart;renderRowFilter();const i=$('#rfQ');i.focus();i.setSelectionRange(pos,pos);});
+  $('#rfAll')?.addEventListener('click',()=>{$('#mapErr').innerHTML='';const q=ROWF.q.toLowerCase();colValues(ROWF.col).forEach(([v])=>{if(!q||String(v).toLowerCase().includes(q))ROWF.vals.add(v);});renderRowFilter();renderPrev();});
+  $('#rfNone')?.addEventListener('click',()=>{ROWF.vals=new Set();renderRowFilter();renderPrev();});
+  $('#rfVals')?.addEventListener('change',e=>{const v=e.target.dataset.v;if(v===undefined)return;$('#mapErr').innerHTML='';e.target.checked?ROWF.vals.add(v):ROWF.vals.delete(v);e.target.parentElement.classList.toggle('on',e.target.checked);
+    const n=fRows().length;$('#rfCount').innerHTML=`<b>${n}</b> of ${ROWS.length} rows will be assessed${n?'':' (pick at least one value)'}.`;renderPrev();});
+}
+const rowFilterMeta=()=>ROWF.col===null?null:{column:HEADER[ROWF.col],values:[...ROWF.vals],kept:fRows().length,total:ROWS.length};
+
 const drop=$('#drop');
 ['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over');}));
 ['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over');}));
@@ -249,7 +279,7 @@ $('#contBtn').addEventListener('click',()=>{if(readDetails())go(2);});
 let UC=[], RUN=null, CUSTOMER='', META={customer:'',siem:'',name:'',description:''}, REPORT_ID=null;
 const siemLine=()=>META.siem?`These use cases were exported from ${META.siem}. Read their query syntax and field names as that product's (for example AQL for QRadar, SPL for Splunk, KQL for Sentinel).\n`:'';
 function buildUseCases(){
-  return ROWS.map((r,i)=>({id:i+1,name:r[MAP.name]||'',description:MAP.description!==undefined?r[MAP.description]:'',query:MAP.query!==undefined?r[MAP.query]:'',
+  return ROWS.map((r,i)=>[r,i]).filter(([r])=>rowPass(r)).map(([r,i])=>({id:i+1,name:r[MAP.name]||'',description:MAP.description!==undefined?r[MAP.description]:'',query:MAP.query!==undefined?r[MAP.query]:'',
     log_source:MAP.log_source!==undefined?r[MAP.log_source]:'',category:MAP.category!==undefined?r[MAP.category]:'',
     extra:[...EXTRA].map(c=>[HEADER[c],r[c]]).filter(x=>x[1])})).filter(u=>u.name||u.description);
 }
@@ -414,9 +444,10 @@ async function save(){
 $('#startBtn').addEventListener('click',async()=>{
   if(MAP.name===undefined&&MAP.description===undefined){$('#mapErr').innerHTML='<div class="errbox">Pick at least the column with the use case name or description.</div>';return;}
   if(!KB.length){$('#mapErr').innerHTML='<div class="errbox">The alert catalog is not loaded yet.</div>';return;}
+  if(ROWF.col!==null&&!fRows().length){$('#mapErr').innerHTML=`<div class="errbox">The filter on "${esc(HEADER[ROWF.col])}" keeps no rows. Tick at least one value, or choose No filter.</div>`;return;}
   $('#mapErr').innerHTML='';
   if(!readDetails()){go(1);return;}
-  CUSTOMER=META.customer;REPORT_ID=Reports.newId();UC=buildUseCases();
+  CUSTOMER=META.customer;REPORT_ID=Reports.newId();META.rowFilter=rowFilterMeta();UC=buildUseCases();
   RUN={abort:new AbortController(),res:Object.fromEntries(UC.map(u=>[u.id,{verdict:'pending'}])),when:new Date().toISOString()};
   $('#aCount').textContent=UC.length;$('#aErr').innerHTML='';$('#aBar').style.width='0';go(3);
   await runAssessment(UC);
@@ -434,7 +465,7 @@ function showResults(){
   $('#rTitle').textContent=META.name||((META.customer?META.customer+': ':'')+'coverage report');
   $('#rSumm').innerHTML=[META.customer&&`<b>${esc(META.customer)}</b>`,META.siem&&`<span class="siemTag">${esc(META.siem)}</span>`,...usedModels().map(([m,e])=>`<span class="siemTag">${esc(runLabel(m,e))}</span>`)].filter(Boolean).join('');
   $('#rDesc').textContent=META.description||'';$('#rDesc').classList.toggle('hidden',!META.description);
-  const k=RUN.kb||{alerts:KB.length};$('#rMeta').textContent=`${UC.length} use cases from ${FILE} · ${k.alerts.toLocaleString()} Cortex analytics alerts${k.docs?` (checked against live docs${k.added?`, ${k.added} new`:''})`:' (bundled snapshot, not checked against live docs)'} · ${new Date(RUN.when).toLocaleString()}`;
+  const k=RUN.kb||{alerts:KB.length};const rf=META.rowFilter;$('#rMeta').textContent=`${UC.length} use cases from ${FILE}${rf?` (filtered: ${rf.column} = ${rf.values.join(', ')}; ${rf.kept} of ${rf.total} rows)`:''} · ${k.alerts.toLocaleString()} Cortex analytics alerts${k.docs?` (checked against live docs${k.added?`, ${k.added} new`:''})`:' (bundled snapshot, not checked against live docs)'} · ${new Date(RUN.when).toLocaleString()}`;
   renderStats();renderRes();
 }
 function usedModels(){const s=new Map();UC.forEach(u=>{const r=RUN.res[u.id];if(r?.model)s.set(r.model+'|'+(r.effort||''),[r.model,r.effort||'']);});if(!s.size&&META.model)s.set('m',[META.model,META.effort||'']);return [...s.values()];}
@@ -535,7 +566,7 @@ async function saveFile(name,data){
 }
 const base=()=>([META.customer||'assessment',META.name].filter(Boolean).join('_').replace(/[^\w-]+/g,'_')+'_cortex_coverage');
 $('#expCsv').addEventListener('click',()=>{const rows=rowsForExport();const keys=Object.keys(rows[0]||{});saveFile(base()+'.csv','﻿'+[keys.join(','),...rows.map(r=>keys.map(k=>csvCell(r[k])).join(','))].join('\n'));});
-$('#expJson').addEventListener('click',()=>saveFile(base()+'.json',JSON.stringify({customer:META.customer,origin_siem:META.siem,report_name:META.name,description:META.description,model:META.model||'',effort:META.effort||'',file:FILE,assessed:RUN.when,kb_alerts:(RUN.kb&&RUN.kb.alerts)||KB.length,results:rowsForExport()},null,1)));
+$('#expJson').addEventListener('click',()=>saveFile(base()+'.json',JSON.stringify({customer:META.customer,origin_siem:META.siem,report_name:META.name,row_filter:META.rowFilter||null,description:META.description,model:META.model||'',effort:META.effort||'',file:FILE,assessed:RUN.when,kb_alerts:(RUN.kb&&RUN.kb.alerts)||KB.length,results:rowsForExport()},null,1)));
 
 /* ---------------- report details ---------------- */
 const SIEMS=['Splunk Enterprise Security','Splunk Cloud','Microsoft Sentinel','IBM QRadar','Google Security Operations (Chronicle)','Elastic Security','OpenText ArcSight','Exabeam','LogRhythm','Securonix','Sumo Logic Cloud SIEM','Rapid7 InsightIDR','Fortinet FortiSIEM','Trellix ESM (McAfee)','RSA NetWitness','CrowdStrike Falcon Next-Gen SIEM (LogScale)','SentinelOne Singularity AI SIEM','Microsoft Defender XDR (advanced hunting)','Datadog Cloud SIEM','Devo','Graylog Security','Wazuh','Logpoint','Gurucul','Hunters','Panther','Anomali','Cisco Splunk-based SIEM (other)','Palo Alto Cortex XDR / XSIAM (migration)','Other'];
@@ -614,7 +645,7 @@ const Reports={
   entry(rep,nChunks){
     const c={full:0,partial:0,none:0,not_assessable:0,error:0};
     rep.uc.forEach(u=>{const v=rep.res[u.id]?.verdict;c[v in c?v:'error']++;});
-    return {customer:rep.meta.customer,customerKey:rep.meta.customer.toLowerCase(),siem:rep.meta.siem,name:rep.meta.name||'',description:rep.meta.description||'',model:rep.meta.model||'',effort:rep.meta.effort||'',
+    return {customer:rep.meta.customer,customerKey:rep.meta.customer.toLowerCase(),siem:rep.meta.siem,name:rep.meta.name||'',description:rep.meta.description||'',model:rep.meta.model||'',effort:rep.meta.effort||'',rowFilter:rep.meta.rowFilter||null,
       file:rep.file,when:rep.when,updated:new Date().toISOString(),total:rep.uc.length,counts:c,kb:rep.kb||null,chunks:nChunks,v:1};
   },
   async save(rep){
@@ -720,7 +751,7 @@ async function openReport(id,row){
   const btn=row?.querySelector('[data-open]');if(btn){btn.disabled=true;btn.innerHTML='<span class="spin"></span>';}
   try{
     const d=await Reports.load(r);
-    UC=d.uc;REPORT_ID=r.id;FILE=r.file||'';META={customer:r.customer||'',siem:r.siem||'',name:r.name||'',description:r.description||'',model:r.model||'',effort:r.effort||''};CUSTOMER=META.customer;
+    UC=d.uc;REPORT_ID=r.id;FILE=r.file||'';META={customer:r.customer||'',siem:r.siem||'',name:r.name||'',description:r.description||'',model:r.model||'',effort:r.effort||'',rowFilter:r.rowFilter||null};CUSTOMER=META.customer;
     RUN={abort:new AbortController(),res:d.res,when:r.when,kb:r.kb};FILTER='all';OPEN=new Set();$('#q').value='';
     document.querySelectorAll('.filters button[data-f]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.f==='all')));
     $('#saveMsg').innerHTML=r._local?'<div class="warnbox">This report is saved in this browser only.</div>':'';
