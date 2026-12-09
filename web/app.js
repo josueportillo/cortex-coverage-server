@@ -1046,6 +1046,25 @@ async function googleSlides(d,msg){
   client.requestAccessToken();
 }
 
+/* ---------------- interactive presentation (16:9 slideshow, three.js, drill-downs) ---------------- */
+function deckHtml(d){
+  const O=location.origin,json=JSON.stringify(d).replace(/</g,'\u003c');
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.customer||'Customer')} · Cortex XSIAM coverage</title>
+<link rel="stylesheet" href="${O}/deck/deck.css"><script type="importmap">{"imports":{"three":"${O}/vendor/three/three.module.js"}}</script></head>
+<body><div id="app"></div><script id="deck-data" type="application/json">${json}</script><script type="module" src="${O}/deck/deck.js"></script></body></html>`;
+}
+let DECK_URL=null;
+function openPresentation(){
+  const page=deckHtml(infoData());
+  openModal('Interactive presentation',`<p class="note" style="margin:0 0 8px">A 16:9 slideshow for a live demo: click charts, cards and rows to drill down. Arrow keys move between slides, F toggles fullscreen. Built from this report's saved results, no model calls.</p>
+<div class="row" style="margin-bottom:10px"><button class="btn sm primary" id="dkPresent" type="button">Presentation mode</button><button class="btn sm" id="dkTab" type="button">Open in a new tab</button><span class="note" id="dkMsg"></span></div>
+<iframe class="preview deck" id="dkFrame" title="Interactive presentation" allow="fullscreen" allowfullscreen></iframe>`,true);
+  const f=$('#dkFrame');f.srcdoc=page;
+  $('#dkPresent').addEventListener('click',()=>{const p=f.requestFullscreen?.();if(p&&p.then)p.then(()=>f.focus()).catch(()=>{$('#dkMsg').textContent='Fullscreen was blocked by the browser; use Open in a new tab, then F.';});});
+  $('#dkTab').addEventListener('click',()=>{if(DECK_URL)URL.revokeObjectURL(DECK_URL);DECK_URL=URL.createObjectURL(new Blob([page],{type:'text/html'}));const w=window.open(DECK_URL,'_blank');if(!w)$('#dkMsg').innerHTML=`Pop-up blocked. <a href="${DECK_URL}" target="_blank" rel="noopener">Open the presentation</a>`;});
+}
+$('#deckBtn').addEventListener('click',openPresentation);
+
 /* ---------------- start ---------------- */
 loadKB().then(()=>{
   docs().then(m=>{if(!m){DOCS.unavailable='docs connector unavailable in this view, using bundled snapshot';renderKbStatus();}});

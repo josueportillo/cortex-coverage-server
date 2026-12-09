@@ -30,18 +30,22 @@ window.CCAInfographic = (function () {
     const byName = new Map(kb.map(a => [a.name, a])), t2t = techTacticMap(kb);
     const c = { full: 0, partial: 0, none: 0, not_assessable: 0, error: 0 };
     const alertUse = new Map(), dsUse = new Map(), tactics = new Map(), kinds = { 'Correlation rule': 0, BIOC: 0, 'TIM task': 0 }, sev = {};
-    const gaps = [];
+    const gaps = [], items = [], dsAlerts = new Map();
     uc.forEach(u => {
       const r = res[u.id] || {}; const v = r.verdict in c ? r.verdict : 'error'; c[v]++;
       (r.alerts || []).forEach(n => {
         alertUse.set(n, (alertUse.get(n) || 0) + 1);
-        dataSources((byName.get(n) || {})['Required Data']).forEach(d => dsUse.set(d, (dsUse.get(d) || 0) + 1));
+        dataSources((byName.get(n) || {})['Required Data']).forEach(d => { dsUse.set(d, (dsUse.get(d) || 0) + 1); if (!dsAlerts.has(d)) dsAlerts.set(d, new Set()); dsAlerts.get(d).add(n); });
       });
+      const sg = r.suggestion && (v === 'none' || v === 'partial') ? r.suggestion : null;
+      const item = { id: u.id, name: u.name || '(no name)', verdict: v, alerts: r.alerts || [], gap: r.gap || '', reasoning: String(r.reasoning || r.error || '').slice(0, 500), source: u.log_source || '', category: u.category || '', kind: sg ? KIND(sg.kind) : '', sugTitle: sg ? sg.title || '' : '', severity: sg ? sg.severity || '' : '', tactic: '' };
+      items.push(item);
       if (v === 'error' || v === 'not_assessable') return;
       let tac = '';
       const a0 = byName.get((r.alerts || [])[0]); if (a0) tac = String(a0['ATT&CK Tactic'] || '').split(',')[0].replace(/\(.*\)/, '').trim();
       if (!tac) for (const t of (r.intent?.techniques || [])) { const id = String(t).match(/T\d{4}/)?.[0]; if (id && t2t.has(id)) { tac = t2t.get(id); break; } }
       tac = tac || 'Other / unmapped';
+      item.tactic = tac;
       const row = tactics.get(tac) || { full: 0, partial: 0, none: 0 }; row[v]++; tactics.set(tac, row);
       if (r.suggestion && (v === 'none' || v === 'partial')) {
         const k = KIND(r.suggestion.kind); kinds[k]++; const s = r.suggestion.severity || 'Unrated'; sev[s] = (sev[s] || 0) + 1;
@@ -61,7 +65,8 @@ window.CCAInfographic = (function () {
       fullPct: pct(c.full, assessable), coveredPct: pct(c.full + c.partial, assessable), projectedPct: pct(c.full + c.partial + noneFixed, assessable),
       alertsUsed: alertUse.size,
       topAlerts: [...alertUse].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n, k]) => ({ name: n, uses: k, severity: (byName.get(n) || {}).Severity || '' })),
-      dataSources: [...dsUse].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n, k]) => ({ name: n, uses: k })),
+      dataSources: [...dsUse].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n, k]) => ({ name: n, uses: k, alerts: [...(dsAlerts.get(n) || [])] })),
+      items, alertInfo: Object.fromEntries([...alertUse.keys()].slice(0, 80).map(n => { const a = byName.get(n) || {}; return [n, { severity: a.Severity || '', required: a['Required Data'] || '', description: String(a.Description || '').slice(0, 400), tactic: a['ATT&CK Tactic'] || '' }]; })),
       tactics: tacticRows, kinds, severity: sev, gaps: gaps.slice(0, 12), gapCount: gaps.length,
     };
     d.highlights = [
