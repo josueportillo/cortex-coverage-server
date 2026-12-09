@@ -29,7 +29,7 @@ const SLIDES = [
       <div class="eyebrow">Cortex XSIAM · Detection coverage assessment</div>
       <h1>${esc(D.customer || 'Customer')}<br><span style="color:var(--green)">${esc(D.name)}</span></h1>
       <p class="sub">${esc(D.total)} SIEM use cases assessed against ${esc(Number(D.kbAlerts).toLocaleString())} Cortex XSIAM analytics alerts.</p>
-      <div class="tags">${[D.siem && 'From ' + D.siem, date, D.model].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}</div>
+      <div class="tags">${[D.siem && 'From ' + D.siem, date].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}</div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(4,1fr);position:absolute;left:110px;right:110px;bottom:130px">
       ${kpi(D.coveredPct, '%', 'Covered out of the box', `${c.full} full · ${c.partial} partial`, CSS.full, 'covered')}
@@ -229,15 +229,16 @@ const bg = (() => {
   S.r.domElement.addEventListener('pointerleave', () => { hover = null; tip.style.opacity = 0; drag = null; });
   S.r.domElement.addEventListener('pointerdown', e => { drag = drag0 = e.clientX; });
   S.r.domElement.addEventListener('pointerup', e => { const moved = Math.abs(e.clientX - drag0) > 6; drag = null; if (!moved && hover) act('t:' + hover.userData.t.name); });
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(); let labelGap = 200;
   COMPONENTS.push({ slide: 3, enter() { t0 = null; }, tick(t) {
     if (t0 === null) t0 = t;
     g.rotation.y = Math.sin(t * 0.25) * 0.12 + rotY;
+    if (cols.length > 1) { cols[0].updateMatrixWorld(); cols[1].updateMatrixWorld(); const a = S.toScreen(v.set(0, 0, 0).applyMatrix4(cols[0].matrixWorld)), b = S.toScreen(v.set(0, 0, 0).applyMatrix4(cols[1].matrixWorld)); labelGap = Math.max(60, Math.abs(b[0] - a[0])); }
     cols.forEach((col, i) => {
       const k = reduced ? 1 : ease((t - t0 - i * 0.07) / 0.9); col.scale.y = Math.max(0.001, k);
       const lift = col === hover ? 1 : 0; col.userData.boxes.forEach(b => { b.material.emissiveIntensity += ((lift ? 0.55 : 0.1) - b.material.emissiveIntensity) * 0.2; });
       col.updateMatrixWorld(); v.set(0, 0, w / 2 + 0.2).applyMatrix4(col.matrixWorld); const [bx, by] = S.toScreen(v);
-      const l = document.getElementById('cl' + i); l.style.left = bx + 'px'; l.style.top = by + 14 + 'px';
+      const l = document.getElementById('cl' + i); l.style.left = bx + 'px'; l.style.top = by + 14 + (labelGap < 150 && i % 2 ? 58 : 0) + 'px'; l.style.width = (labelGap < 150 ? Math.min(2 * labelGap - 12, 220) : Math.min(labelGap - 12, 220)) + 'px';
       v.set(0, col.userData.top * k + 0.3, 0).applyMatrix4(col.matrixWorld); const [tx, ty] = S.toScreen(v);
       const vv = document.getElementById('cv' + i); vv.style.left = tx + 'px'; vv.style.top = ty + 'px'; vv.style.opacity = k;
     });

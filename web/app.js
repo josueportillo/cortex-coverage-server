@@ -1053,14 +1053,26 @@ function deckHtml(d){
 <link rel="stylesheet" href="${O}/deck/deck.css"><script type="importmap">{"imports":{"three":"${O}/vendor/three/three.module.js"}}</script></head>
 <body><div id="app"></div><script id="deck-data" type="application/json">${json}</script><script type="module" src="${O}/deck/deck.js"></script></body></html>`;
 }
+/* a standalone copy: deck code, styles and three.js inlined (three as data: URLs in the import map) so it opens offline */
+async function deckStandalone(d){
+  const get=async p=>{const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw new Error(p+' '+r.status);return r.text();};
+  const [css,js,mod,core]=await Promise.all(['deck/deck.css','deck/deck.js','vendor/three/three.module.js','vendor/three/three.core.js'].map(get));
+  const b64=s=>{const u=new TextEncoder().encode(s);let o='';for(let i=0;i<u.length;i+=0x8000)o+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return 'data:text/javascript;base64,'+btoa(o);};
+  const map={imports:{three:b64(mod.split("'./three.core.js'").join("'three-core'").split('"./three.core.js"').join('"three-core"')),'three-core':b64(core)}};
+  const json=JSON.stringify(d).replace(/</g,'\u003c'),safe=s=>s.replace(/<\/script/gi,'<\/script');
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.customer||'Customer')} · Cortex XSIAM coverage</title>
+<style>${css}</style><script type="importmap">${JSON.stringify(map)}</script></head>
+<body><div id="app"></div><script id="deck-data" type="application/json">${json}</script><script type="module">${safe(js)}</script></body></html>`;
+}
 let DECK_URL=null;
 function openPresentation(){
-  const page=deckHtml(infoData());
-  openModal('Interactive presentation',`<p class="note" style="margin:0 0 8px">A 16:9 slideshow for a live demo: click charts, cards and rows to drill down. Arrow keys move between slides, F toggles fullscreen. Built from this report's saved results, no model calls.</p>
-<div class="row" style="margin-bottom:10px"><button class="btn sm primary" id="dkPresent" type="button">Presentation mode</button><button class="btn sm" id="dkTab" type="button">Open in a new tab</button><span class="note" id="dkMsg"></span></div>
+  const d=infoData(),page=deckHtml(d);
+  openModal('Interactive presentation',`<p class="note" style="margin:0 0 8px">A slideshow for a live demo: click charts, cards and rows to drill down. Arrow keys move between slides, F toggles fullscreen. Built from this report's saved results, no model calls.</p>
+<div class="row" style="margin-bottom:10px"><button class="btn sm primary" id="dkPresent" type="button">Presentation mode</button><button class="btn sm" id="dkTab" type="button">Open in a new tab</button><button class="btn sm" id="dkHtml" type="button">Download as HTML</button><span class="note" id="dkMsg"></span></div>
 <iframe class="preview deck" id="dkFrame" title="Interactive presentation" allow="fullscreen" allowfullscreen></iframe>`,true);
   const f=$('#dkFrame');f.srcdoc=page;
   $('#dkPresent').addEventListener('click',()=>{const p=f.requestFullscreen?.();if(p&&p.then)p.then(()=>f.focus()).catch(()=>{$('#dkMsg').textContent='Fullscreen was blocked by the browser; use Open in a new tab, then F.';});});
+  $('#dkHtml').addEventListener('click',async()=>{const b=$('#dkHtml');b.disabled=true;$('#dkMsg').textContent='Building a standalone copy…';try{saveFile(base()+'_presentation.html',new Blob([await deckStandalone(d)],{type:'text/html'}));$('#dkMsg').textContent='Saved. The file opens offline in Edge or Chrome.';}catch(e){$('#dkMsg').textContent='Could not build the file: '+e.message;}finally{b.disabled=false;}});
   $('#dkTab').addEventListener('click',()=>{if(DECK_URL)URL.revokeObjectURL(DECK_URL);DECK_URL=URL.createObjectURL(new Blob([page],{type:'text/html'}));const w=window.open(DECK_URL,'_blank');if(!w)$('#dkMsg').innerHTML=`Pop-up blocked. <a href="${DECK_URL}" target="_blank" rel="noopener">Open the presentation</a>`;});
 }
 $('#deckBtn').addEventListener('click',openPresentation);
