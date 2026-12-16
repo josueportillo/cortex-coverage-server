@@ -11,6 +11,16 @@ upstream commit they came from, for example `(upstream c333175)`.
 
 ### Added
 
+- Expanded report: the full use case list with every verdict, gap and suggestion, and the
+  complete gap closure plan, in English or Spanish (upstream 91cb9a1).
+- Word (.docx) report export, built in the browser from the saved results (upstream 5abfc7c).
+- Markdown report that shows the corrected XQL wherever an XQL validation changed a draft,
+  with download and copy. The local app also writes a copy to disk through `/api/markdown`;
+  the server edition skips that step (it runs only in local mode), so a server-side copy is
+  left for M1 (upstream a6e8a66).
+- Presentation: each suggestion in the closure plan describes how it closes the gap
+  (upstream 3ed911e).
+
 - Interactive presentation of the results: a 16:9 slideshow with three.js 3D charts
   (coverage donut, MITRE tactic columns) and drill-down panels on every chart, card and
   row, opened in a pop-up, in a new tab, or fullscreen in presentation mode; three.js
@@ -33,3 +43,7 @@ upstream commit they came from, for example `(upstream c333175)`.
 - CI workflows: `ci`, `image` (smoke test, Trivy, SBOM; push and sign on tags),
   `deploy-lint`, `eval` (scaffold, no provider keys yet) and `upstream-watch`; Dependabot.
 - Dockerfile for a non-root `linux/amd64` and `linux/arm64` image.
+
+### Changed
+
+- Reports no longer show the AI model name (upstream e2642ac).

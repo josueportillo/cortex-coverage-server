@@ -330,7 +330,7 @@ Be concrete:
 For not_assessable, suggestion is null. For full, suggestion is null.
 
 Return ONLY a JSON array, one object per use case, in the same order:
-{"id": number, "verdict": "full|partial|none|not_assessable", "confidence": "high|medium|low", "alerts": ["exact candidate names relied on"], "gap": "for partial: precisely what is not covered; else empty", "reasoning": "2-3 sentences comparing behavior, data source, scope and trigger", "prerequisites": "data sources / detection modules the customer must enable for the cited alerts, or empty", "suggestion": null | {"kind": "Correlation rule|BIOC|TIM task", "title": "...", "objective": "...", "dataset": "...", "indicator_types": ["only for TIM task"], "logic": ["step 1", "step 2", "..."], "xql": "...", "mitre": "...", "severity": "Low|Medium|High|Critical", "tuning": "..."}}
+{"id": number, "verdict": "full|partial|none|not_assessable", "confidence": "high|medium|low", "alerts": ["exact candidate names relied on"], "gap": "for partial: precisely what is not covered; else empty", "reasoning": "2-3 sentences comparing behavior, data source, scope and trigger", "prerequisites": "data sources / detection modules the customer must enable for the cited alerts, or empty", "suggestion": null | {"kind": "Correlation rule|BIOC|TIM task", "title": "...", "objective": "1-2 plain sentences for a customer audience: what it detects and how that closes the gap", "dataset": "...", "indicator_types": ["only for TIM task"], "logic": ["step 1", "step 2", "..."], "xql": "...", "mitre": "...", "severity": "Low|Medium|High|Critical", "tuning": "..."}}
 
 ${items.map(({u,intent,cands})=>`=== USE CASE id ${u.id}
 ${ucText(u)}
@@ -438,6 +438,7 @@ function setResult(u,r,cands){
 async function save(){
   $('#saveMsg').innerHTML='<p class="note"><span class="spin"></span> Saving report…</p>';
   const r=await Reports.save({id:REPORT_ID,meta:META,file:FILE,when:RUN.when,kb:RUN.kb,uc:UC,res:RUN.res});
+  syncMarkdown(); // keeps the .md copy of the report in step (validation results, corrected XQL)
   $('#saveMsg').innerHTML=r.where==='db'?`<p class="note">${typeof claude!=='undefined'&&claude.local?'Saved on this computer (local mode).':'Saved to the shared report list.'}</p>`:r.where==='local'?`<div class="warnbox">Saved in this browser only. ${esc(r.why||'')}</div>`:`<div class="errbox">This report could not be saved (${esc(r.why||'unknown error')}). Export it before leaving the page.</div>`;
 }
 
@@ -558,7 +559,7 @@ $('#allBtn').addEventListener('click',()=>showHome());
 
 /* ---------------- export ---------------- */
 function csvCell(v){v=String(v??'');return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
-function rowsForExport(){return UC.map(u=>{const r=RUN.res[u.id],s=r.suggestion||{};return {customer:META.customer,origin_siem:META.siem,model:r.model||META.model||'',effort:r.effort??META.effort??'',id:u.id,use_case:u.name,description:u.description,log_source:u.log_source,category:u.category,verdict:r.verdict,confidence:r.confidence||'',cortex_alerts:(r.alerts||[]).join(' | '),gap:r.gap||'',reasoning:r.reasoning||r.error||'',prerequisites:r.prerequisites||'',suggested_kind:s.kind||'',suggested_title:s.title||'',suggested_dataset:s.dataset||'',suggested_indicator_types:[].concat(s.indicator_types||[]).join(' | '),suggested_logic:(s.logic||[]).join(' / '),suggested_xql:s.xql||'',suggested_mitre:s.mitre||'',suggested_severity:s.severity||'',suggested_tuning:s.tuning||'',xql_validation:r.xqlCheck?r.xqlCheck.status:''};});}
+function rowsForExport(){return UC.map(u=>{const r=RUN.res[u.id],s=r.suggestion||{};return {customer:META.customer,origin_siem:META.siem,id:u.id,use_case:u.name,description:u.description,log_source:u.log_source,category:u.category,verdict:r.verdict,confidence:r.confidence||'',cortex_alerts:(r.alerts||[]).join(' | '),gap:r.gap||'',reasoning:r.reasoning||r.error||'',prerequisites:r.prerequisites||'',suggested_kind:s.kind||'',suggested_title:s.title||'',suggested_dataset:s.dataset||'',suggested_indicator_types:[].concat(s.indicator_types||[]).join(' | '),suggested_logic:(s.logic||[]).join(' / '),suggested_xql:s.xql||'',suggested_mitre:s.mitre||'',suggested_severity:s.severity||'',suggested_tuning:s.tuning||'',xql_validation:r.xqlCheck?r.xqlCheck.status:''};});}
 async function saveFile(name,data){
   const dl=await useCap('downloads',5000);
   if(!dl){$('#dlMsg').innerHTML='<div class="warnbox">Downloads are not available in this view.</div>';return;}
@@ -566,7 +567,7 @@ async function saveFile(name,data){
 }
 const base=()=>([META.customer||'assessment',META.name].filter(Boolean).join('_').replace(/[^\w-]+/g,'_')+'_cortex_coverage');
 $('#expCsv').addEventListener('click',()=>{const rows=rowsForExport();const keys=Object.keys(rows[0]||{});saveFile(base()+'.csv','﻿'+[keys.join(','),...rows.map(r=>keys.map(k=>csvCell(r[k])).join(','))].join('\n'));});
-$('#expJson').addEventListener('click',()=>saveFile(base()+'.json',JSON.stringify({customer:META.customer,origin_siem:META.siem,report_name:META.name,row_filter:META.rowFilter||null,description:META.description,model:META.model||'',effort:META.effort||'',file:FILE,assessed:RUN.when,kb_alerts:(RUN.kb&&RUN.kb.alerts)||KB.length,results:rowsForExport()},null,1)));
+$('#expJson').addEventListener('click',()=>saveFile(base()+'.json',JSON.stringify({customer:META.customer,origin_siem:META.siem,report_name:META.name,row_filter:META.rowFilter||null,description:META.description,file:FILE,assessed:RUN.when,kb_alerts:(RUN.kb&&RUN.kb.alerts)||KB.length,results:rowsForExport()},null,1)));
 
 /* ---------------- report details ---------------- */
 const SIEMS=['Splunk Enterprise Security','Splunk Cloud','Microsoft Sentinel','IBM QRadar','Google Security Operations (Chronicle)','Elastic Security','OpenText ArcSight','Exabeam','LogRhythm','Securonix','Sumo Logic Cloud SIEM','Rapid7 InsightIDR','Fortinet FortiSIEM','Trellix ESM (McAfee)','RSA NetWitness','CrowdStrike Falcon Next-Gen SIEM (LogScale)','SentinelOne Singularity AI SIEM','Microsoft Defender XDR (advanced hunting)','Datadog Cloud SIEM','Devo','Graylog Security','Wazuh','Logpoint','Gurucul','Hunters','Panther','Anomali','Cisco Splunk-based SIEM (other)','Palo Alto Cortex XDR / XSIAM (migration)','Other'];
@@ -959,9 +960,10 @@ async function runValidation(id,pick,logSample){
       s.xql=c.corrected_xql;c.applied=true;
       if(Array.isArray(out.fields_after)&&out.fields_after.length)s.fields_from_sample=out.fields_after;
     }
-    r.xqlCheck=c;save();renderRes();MODAL_ABORT=null;
+    r.xqlCheck=c;const saved=save();renderRes();MODAL_ABORT=null;
     $('#vClose').remove();
-    $('#vOut').innerHTML=validationHtml(c,s)+sampleHtml(id);bindValidationButtons(id);bindSample(id);
+    $('#vOut').innerHTML=validationHtml(c,s)+'<p class="note" id="vMd"></p>'+sampleHtml(id);bindValidationButtons(id);bindSample(id);
+    saved.then(()=>MD.sync).then(st=>{const el=$('#vMd');if(!el)return;el.innerHTML=st?.path?`Markdown report updated with the ${c.corrected_xql&&c.corrected_xql.trim()!==xql.trim()?'corrected':'validated'} XQL: <code>${esc(st.path)}</code>`:'The Markdown report (Markdown report button) now shows this result.';});
   }catch(e){
     if(sig.aborted)return;
     const k=Object.keys(state).find(k=>state[k].s==='run');if(k)step(k,'fail');
@@ -986,6 +988,43 @@ function bindValidationButtons(id){
   $('#vUndo')?.addEventListener('click',e=>{if(s.xql_original){s.xql=s.xql_original;delete s.xql_original;delete s.fields_from_sample;}c.applied=false;save();renderRes();e.target.closest('h4').nextElementSibling?.remove();e.target.replaceWith(Object.assign(document.createElement('span'),{className:'note',textContent:' Original draft restored.'}));});
 }
 function showValidation(id){const r=RUN.res[id],c=r?.xqlCheck;if(!c)return;openModal('XQL validation result',`<p class="lead" style="margin:0 0 6px">${esc(r.suggestion?.title||'')}</p>`+validationHtml(c,r.suggestion)+sampleHtml(id)+`<div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn sm" type="button" id="vAgain">Validate again without a sample</button></div>`);bindValidationButtons(id);bindSample(id);$('#vAgain').addEventListener('click',()=>validatePrompt(id));}
+
+/* ---------------- Markdown report ----------------
+   The whole report as one .md document (webapp/mdreport.js). In local mode a copy is written on this computer
+   every time the report is saved, which includes every XQL validation and its undo, so the file always shows
+   the latest corrected XQL. Elsewhere the download is built from the current results when it is clicked. */
+const MD={sync:Promise.resolve(null),last:null};
+function mdText(){return CCAMarkdown.build({uc:UC,res:RUN.res,kb:KB,meta:{...META,model:usedModels().map(([m,e])=>runLabel(m,e)).join(', ')},file:FILE,when:RUN.when,kbInfo:RUN.kb,fmtXql,runLabel,alertUrl:a=>CFG.docsBase+'alerts-by-name/'+slugOf(a),generatedAt:new Date().toISOString()});}
+function syncMarkdown(){
+  if(!IS_LOCAL()||!REPORT_ID||!RUN||!UC.length)return MD.sync;
+  const id=REPORT_ID;
+  MD.sync=MD.sync.catch(()=>null).then(async()=>{
+    try{const r=await fetch('/api/markdown',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,name:base(),md:mdText()})});
+      const j=await r.json();if(j.error)throw new Error(j.error.message);MD.last={id,path:j.path,at:new Date().toISOString()};return MD.last;}
+    catch(e){MD.last={id,error:e.message||String(e)};return MD.last;}
+  });
+  return MD.sync;
+}
+function openMarkdown(){
+  const md=mdText();
+  openModal('Markdown report',`<p class="note" style="margin:0 0 8px">The full report as a Markdown document, use case by use case: verdicts, reasoning, gaps, cited alerts and every suggested correlation rule, BIOC or TIM task with its XQL. Where an XQL validation corrected a draft, the corrected query is shown. Built from this report's saved results, no model calls.</p>
+<div class="row" style="margin-bottom:10px"><button class="btn sm primary" id="mdDl" type="button">Download .md</button><button class="btn sm" id="mdCopy" type="button">Copy</button><span class="note" id="mdMsg">${IS_LOCAL()?'<span class="spin"></span> Updating the copy on this computer…':''}</span></div>
+<pre class="mdview" id="mdView"></pre>`,true);
+  $('#mdView').textContent=md;
+  $('#mdDl').addEventListener('click',()=>saveFile(base()+'_report.md',new Blob([md],{type:'text/markdown'})));
+  $('#mdCopy').addEventListener('click',e=>navigator.clipboard.writeText(md).then(()=>{e.target.textContent='Copied';}).catch(()=>{e.target.textContent='Copy failed';}));
+  if(IS_LOCAL())syncMarkdown().then(st=>{const m=$('#mdMsg');if(!m)return;m.innerHTML=st?.path?`Kept up to date on this computer: <code>${esc(st.path)}</code>`:`The copy on this computer was not updated (${esc(st?.error||'unknown error')}).`;});
+}
+$('#mdBtn').addEventListener('click',openMarkdown);
+/* Word report: the same content as a structured .docx (webapp/docxreport.js), built from the current results
+   when clicked, so it also shows the latest corrected XQL */
+$('#docxBtn').addEventListener('click',async e=>{
+  const b=e.target;b.disabled=true;$('#dlMsg').innerHTML='<p class="note"><span class="spin"></span> Building the Word report…</p>';
+  try{const blob=await CCADocx.build({uc:UC,res:RUN.res,kb:KB,meta:{...META,model:usedModels().map(([m,e])=>runLabel(m,e)).join(', ')},file:FILE,when:RUN.when,kbInfo:RUN.kb,fmtXql,runLabel,alertUrl:a=>CFG.docsBase+'alerts-by-name/'+slugOf(a),generatedAt:new Date().toISOString()});
+    $('#dlMsg').innerHTML='';await saveFile(base()+'_report.docx',blob);}
+  catch(err){$('#dlMsg').innerHTML=`<div class="errbox">The Word report could not be built (${esc(err?.message||err)}).</div>`;}
+  finally{b.disabled=false;}
+});
 
 /* ---------------- infographic report ---------------- */
 function infoData(){return CCAInfographic.data({uc:UC,res:RUN.res,kb:KB,meta:{...META,model:usedModels().map(([m,e])=>runLabel(m,e)).join(', ')},file:FILE,when:RUN.when,kbInfo:RUN.kb});}
@@ -1012,6 +1051,78 @@ function openInfographic(){
   if(IS_LOCAL())loadConf().then(c=>{if(c?.googleClientId)loadGis().catch(()=>{});});
 }
 $('#infoBtn').addEventListener('click',openInfographic);
+
+/* ---------------- expanded report: the infographic with every gap in the gap closure plan, English or Spanish ----------------
+   Spanish writes the fixed labels from infographic.js and asks the model (once) for Spanish titles of the suggested
+   content; they are saved on each suggestion as i18n.es {title, src} and used while the original title is unchanged. */
+const XLANG={en:'English',es:'Español (Spanish)'};
+function translatePrompt(list){
+  return `You translate a Cortex XSIAM detection coverage report for a Spanish-speaking customer. Write each title of suggested detection content below in clear, professional Spanish (neutral international Spanish, as used in Latin America and Spain), keeping it about as short as the original.
+Keep these as they are: product, feature and vendor names (Cortex XSIAM, XDR, XQL, BIOC, TIM, XTI, Threat Intel Management, Windows, Entra ID, AWS, Office 365 and so on), dataset and field names, MITRE ATT&CK IDs, protocol names and acronyms (IOC, IP, DNS, VPN, MFA, EDR).
+Return ONLY a JSON array, one object per title, in the same order: {"id": number, "es": "the Spanish title"}
+
+TITLES:
+${list.map(g=>JSON.stringify({id:g.id,kind:g.kind,title:g.title})).join('\n')}`;
+}
+async function translateGaps(d,lang,sig,progress){
+  const todo=(d.allGaps||[]).filter(g=>g.title&&!g.i18n?.[lang]);
+  if(!todo.length)return 0;
+  const sample=await useCap('sample',15000);if(!sample)throw new Error('This page could not reach the model.');
+  let n=0;
+  for(let i=0;i<todo.length;i+=40){
+    const b=todo.slice(i,i+40);progress(i,todo.length);
+    const out=await ask(sample,translatePrompt(b),sig);
+    if(!Array.isArray(out))throw new Error('The model did not return the Spanish titles.');
+    out.forEach(o=>{const g=b.find(x=>x.id===Number(o?.id)),sg=g&&RUN.res[g.id]?.suggestion,t=String(o?.[lang]||'').trim();
+      if(sg&&t){sg.i18n={...(sg.i18n||{}),[lang]:{title:t,src:sg.title||''}};n++;}});
+  }
+  await save();
+  return n;
+}
+function openExpanded(){
+  let lang='en',d=infoData(),page='',busy=false;
+  openModal('Expanded report',`<p class="note" style="margin:0 0 8px">The infographic report with every use case in the gap closure plan (${d.gapCount} with suggested content), not only the top 12. Built from this report's saved results. Spanish writes the report's labels in Spanish and asks the model once for Spanish titles of the suggested content; they are saved with this report.</p>
+<div class="row" style="margin-bottom:6px"><label class="field" style="min-width:200px"><label for="xLang">Language</label><select id="xLang">${Object.entries(XLANG).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label></div>
+<div class="row" style="margin-bottom:10px"><button class="btn sm" id="xHtml" type="button">Download HTML</button><button class="btn sm" id="xPdf" type="button">Download PDF</button><button class="btn sm" id="xPptx" type="button">Download PowerPoint</button><button class="btn sm primary" id="xGs" type="button">Open in Google Slides</button><span class="note" id="xMsg"></span></div><div id="igSetup"></div>
+<iframe class="preview" id="xFrame" title="Expanded report preview"></iframe>`,true);
+  const msg=h=>{$('#xMsg').innerHTML=h;};
+  const opt=()=>({expanded:true,lang});
+  const name=ext=>base()+'_expanded_report'+(lang==='en'?'':'_'+lang)+ext;
+  const setBusy=b=>{busy=b;['#xHtml','#xPdf','#xPptx','#xGs','#xLang'].forEach(s=>{const el=$(s);if(el)el.disabled=b;});};
+  const render=()=>{page=CCAInfographic.html(d,opt());$('#xFrame').srcdoc=page;};
+  async function spanish(){
+    const missing=(d.allGaps||[]).filter(g=>g.title&&!g.i18n?.[lang]).length;
+    if(!missing)return;
+    MODAL_ABORT=new AbortController();const sig=MODAL_ABORT.signal;
+    const who=modelLabel(runModel()||'')||'the model';
+    setBusy(true);
+    try{
+      await translateGaps(d,lang,sig,(i,n)=>msg(`<span class="spin"></span> Writing ${n} suggested-content titles in Spanish with ${esc(who)}${n>40?` (${i}/${n})`:''}…`));
+      if(sig.aborted)return;
+      d=infoData();render();msg('Spanish titles written and saved with this report.');
+    }catch(err){
+      if(sig.aborted)return;
+      msg(`The Spanish titles could not be written (${esc(err?.message||err?.code||err)}); the suggested-content titles stay in English. `);
+      const b=document.createElement('button');b.className='btn sm';b.type='button';b.textContent='Try again';b.onclick=()=>spanish();$('#xMsg').appendChild(b);
+    }finally{MODAL_ABORT=null;setBusy(false);}
+  }
+  render();
+  $('#xLang').addEventListener('change',e=>{lang=e.target.value;msg('');render();if(lang!=='en')spanish();});
+  $('#xHtml').addEventListener('click',()=>saveFile(name('.html'),new Blob([page],{type:'text/html'})));
+  $('#xPdf').addEventListener('click',async e=>{
+    if(!IS_LOCAL()){const w=$('#xFrame').contentWindow;w.focus();w.print();msg('Choose "Save as PDF" in the print window.');return;}
+    e.target.disabled=true;msg('<span class="spin"></span> Making the PDF…');
+    try{const r=await fetch('/api/pdf',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({html:page})});
+      if(!r.ok){let j=null;try{j=await r.json();}catch{}throw new Error(j?.error?.message||'HTTP '+r.status);}
+      await saveFile(name('.pdf'),await r.blob());msg('');}
+    catch(err){msg(`PDF failed: ${esc(err.message)}. You can also use the print window: `);const b=document.createElement('button');b.className='btn sm';b.textContent='Print';b.onclick=()=>{const w=$('#xFrame').contentWindow;w.focus();w.print();};$('#xMsg').appendChild(b);}
+    finally{e.target.disabled=busy;}
+  });
+  $('#xPptx').addEventListener('click',async e=>{e.target.disabled=true;msg('<span class="spin"></span> Building the deck…');try{await saveFile(name('.pptx'),await CCAInfographic.pptx(d,opt()));msg('');}catch(err){msg(esc(err.message));}finally{e.target.disabled=busy;}});
+  $('#xGs').addEventListener('click',()=>googleSlides(d,msg,{pptx:dd=>CCAInfographic.pptx(dd,opt()),title:`${d.customer||(lang==='es'?'Cliente':'Customer')} - ${d.name} - ${lang==='es'?'cobertura de Cortex XSIAM (ampliado)':'Cortex XSIAM coverage (expanded)'}`}));
+  if(IS_LOCAL())loadConf().then(c=>{if(c?.googleClientId)loadGis().catch(()=>{});});
+}
+$('#infoXBtn').addEventListener('click',openExpanded);
 let GIS=null;
 function loadGis(){if(!GIS)GIS=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=()=>res(window.google);sc.onerror=()=>{GIS=null;rej(new Error('Google sign-in could not load. Check the internet connection.'));};document.head.appendChild(sc);});return GIS;}
 function googleSetup(msg,then){
