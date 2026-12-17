@@ -11,8 +11,9 @@ spec:
       {{- include "cca.selectorLabels" . | nindent 6 }}
   policyTypes: [Ingress, Egress]
   ingress:
+    # The container port by number: some network plugins do not resolve named ports.
     - ports:
-        - port: http
+        - port: 8080
           protocol: TCP
       {{- if .Values.networkPolicy.ingressFrom }}
       from:
