@@ -124,32 +124,34 @@ resource "kubernetes_secret_v1" "database" {
 }
 
 locals {
-  base_values = {
-    image = merge(
-      { repository = var.image_repository },
-      var.image_tag == null ? {} : { tag = var.image_tag },
-    )
-    database = {
-      existingSecret = var.database_url == null ? "" : kubernetes_secret_v1.database[0].metadata[0].name
-    }
-    masterKey = {
-      existingSecret = kubernetes_secret_v1.master_key.metadata[0].name
-    }
-    ingress = var.hostname == null ? { enabled = false } : {
-      enabled     = true
-      className   = coalesce(var.ingress_class_name, "")
-      annotations = var.ingress_annotations
-      hosts       = [{ host = var.hostname, paths = [{ path = "/", pathType = "Prefix" }] }]
-      tls         = var.tls_secret_name == null ? [] : [{ secretName = var.tls_secret_name, hosts = [var.hostname] }]
-    }
-  }
+  # One values document per concern, so each keeps its own shape; Helm merges them in order.
+  values = concat(
+    [yamlencode({
+      image     = { repository = var.image_repository }
+      masterKey = { existingSecret = kubernetes_secret_v1.master_key.metadata[0].name }
+    })],
+    var.image_tag == null ? [] : [yamlencode({ image = { tag = var.image_tag } })],
+    var.database_url == null ? [] : [yamlencode({
+      database = { existingSecret = kubernetes_secret_v1.database[0].metadata[0].name }
+    })],
+    var.hostname == null ? [] : [yamlencode({
+      ingress = {
+        enabled     = true
+        className   = var.ingress_class_name == null ? "" : var.ingress_class_name
+        annotations = var.ingress_annotations
+        hosts       = [{ host = var.hostname, paths = [{ path = "/", pathType = "Prefix" }] }]
+        tls         = var.tls_secret_name == null ? [] : [{ secretName = var.tls_secret_name, hosts = [var.hostname] }]
+      }
+    })],
+    [yamlencode(var.values)],
+  )
 }
 
 resource "helm_release" "this" {
   name      = var.release_name
   namespace = kubernetes_namespace_v1.this.metadata[0].name
   chart     = coalesce(var.chart_path, "${path.module}/../../../helm/cortex-coverage")
-  values    = [yamlencode(local.base_values), yamlencode(var.values)]
+  values    = local.values
   wait      = true
   timeout   = 600
 }
