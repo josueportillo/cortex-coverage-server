@@ -22,6 +22,10 @@ upstream commit they came from, for example `(upstream c333175)`.
   Secrets by name, and a `helm test`. `deploy/k8s/` holds the chart rendered with its defaults
   for `kubectl apply -k`. `deploy-lint` lints the chart with kubeconform, fails when
   `deploy/k8s/` is stale, and installs both into a kind cluster on every pull request.
+- Terraform in `deploy/terraform/`: an `aws-ecs` module (new VPC, ECS on Fargate behind an
+  ALB with HTTPS, RDS PostgreSQL 17, Secrets Manager, CPU autoscaling) and a `kubernetes-helm`
+  module that installs the chart with its Secrets on any cluster, with `aws-ecs` and `aws-eks`
+  examples. `deploy-lint` checks `terraform fmt` and `terraform validate` on each example.
 - The image creates `/data` for the app's user, ready for a volume.
 - Optional row filter on the Map columns step: pick a column and tick which of its values
   to assess (for example Status = Active), with value counts and a live row count; the
