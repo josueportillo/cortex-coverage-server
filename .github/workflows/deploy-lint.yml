@@ -118,6 +118,13 @@ jobs:
       - uses: helm/kind-action@v1
         with:
           cluster_name: cca
+          config: .github/kind-calico.yaml
+      - name: Calico, for NetworkPolicy
+        run: |
+          kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.29.3/manifests/calico.yaml
+          kubectl -n kube-system rollout status ds/calico-node --timeout=5m
+          kubectl -n kube-system rollout status deploy/calico-kube-controllers --timeout=5m
+          kubectl wait --for=condition=Ready nodes --all --timeout=3m
       - name: Build the image and load it into kind
         run: |
           docker build -t ghcr.io/josueportillo/cortex-coverage-server:ci .
@@ -145,15 +152,6 @@ jobs:
       - name: Diagnostics
         if: failure()
         run: |
-          set +e
-          echo '--- helm test with the egress rules off'
-          helm upgrade cca deploy/helm/cortex-coverage -n cca-helm --set image.tag=ci --set networkPolicy.egress.enabled=false --wait
-          helm test cca -n cca-helm --logs
-          echo '--- helm test with ingress from everywhere written out'
-          helm upgrade cca deploy/helm/cortex-coverage -n cca-helm --set image.tag=ci --set 'networkPolicy.ingressFrom[0].namespaceSelector.foo=null' --wait
-          kubectl -n cca-helm get netpol -o yaml | sed -n '/spec:/,$p'
-          helm test cca -n cca-helm --logs
-          kubectl -n kube-system logs ds/kindnet --tail=50
           kubectl get all,netpol,pdb -A -o wide
           kubectl -n cca-helm describe pods || true
           kubectl -n cortex-coverage describe pods || true
