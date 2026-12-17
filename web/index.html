@@ -141,6 +141,7 @@ pre{background:#071a12;color:#c9f2dc;border-radius:9px;padding:12px;overflow-x:a
 .issue small{color:var(--mute)}
 .vline{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .preview.deck{height:auto;aspect-ratio:16/9;background:#0B1622}
+.mdview{max-height:62vh;overflow:auto;white-space:pre-wrap;font-size:12.5px}
 .preview{width:100%;height:62vh;border:1px solid var(--line);border-radius:10px;background:#fff}
 .sample{margin-top:14px;border:1px dashed var(--line);border-radius:10px;padding:12px;background:var(--panel2)}
 .sample textarea{min-height:90px;font:12.5px/1.45 "IBM Plex Mono",monospace}
@@ -261,7 +262,7 @@ input.bad,select.bad{border-color:var(--none);box-shadow:0 0 0 2px var(--noneBg)
   <section id="s4" class="hidden">
     <div class="card">
       <div class="row"><div><h1 id="rTitle">Coverage report</h1><div class="summ" id="rSumm" style="margin:2px 0 6px"></div><p id="rDesc" style="margin:0 0 6px;max-width:80ch"></p><p class="note" id="rMeta" style="margin:0"></p></div><span class="spacer"></span>
-        <div class="row" style="align-self:flex-start"><button class="btn sm" id="allBtn" type="button">← All reports</button><button class="btn sm" id="expCsv" type="button">Export CSV</button><button class="btn sm" id="expJson" type="button">Export JSON</button><button class="btn sm primary" id="infoBtn" type="button">Infographic report</button><button class="btn sm primary" id="deckBtn" type="button">Interactive presentation</button><button class="btn sm" id="newBtn" type="button">New assessment</button></div></div>
+        <div class="row" style="align-self:flex-start"><button class="btn sm" id="allBtn" type="button">← All reports</button><button class="btn sm" id="expCsv" type="button">Export CSV</button><button class="btn sm" id="expJson" type="button">Export JSON</button><button class="btn sm" id="mdBtn" type="button">Markdown report</button><button class="btn sm" id="docxBtn" type="button">Word report</button><button class="btn sm primary" id="infoBtn" type="button">Infographic report</button><button class="btn sm primary" id="infoXBtn" type="button" title="The infographic report with every use case in the gap closure plan, in English or Spanish">Expanded report</button><button class="btn sm primary" id="deckBtn" type="button">Interactive presentation</button><button class="btn sm" id="newBtn" type="button">New assessment</button></div></div>
       <div id="saveMsg"></div>
       <div id="dlMsg"></div>
     </div>
@@ -283,6 +284,8 @@ input.bad,select.bad{border-color:var(--none);box-shadow:0 0 0 2px var(--noneBg)
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/pptxgen.bundle.js" defer></script>
 <script src="infographic.js"></script>
+<script src="mdreport.js"></script>
+<script src="docxreport.js"></script>
 <script src="local-claude.js"></script>
 <script src="app.js"></script>
 </body>
