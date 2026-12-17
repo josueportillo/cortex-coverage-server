@@ -63,6 +63,9 @@ docker build -t cortex-coverage-server .
 docker run --rm -p 8080:8080 cortex-coverage-server
 ```
 
+Or with Docker Compose, with HTTPS, PostgreSQL and nightly backups as options: see
+[deploy/compose](deploy/compose/README.md).
+
 ## Configuration
 
 | Variable         | Default          | Meaning                                                        |

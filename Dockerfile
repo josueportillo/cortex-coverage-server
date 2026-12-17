@@ -26,6 +26,8 @@ COPY --from=build /src/server/package.json ./server/
 COPY --from=build /src/server/dist ./server/dist
 COPY server/public ./server/public
 COPY web ./web
+# /data holds the database and reports from M1; Compose and Kubernetes mount a volume there.
+RUN mkdir /data && chown node:node /data
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \

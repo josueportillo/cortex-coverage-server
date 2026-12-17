@@ -11,6 +11,12 @@ upstream commit they came from, for example `(upstream c333175)`.
 
 ### Added
 
+- Docker Compose deployment in `deploy/compose/`: the app on loopback by default, a nightly
+  backup service (SQLite through its backup API, PostgreSQL through `pg_dump`, with
+  retention), and `https` (Caddy with automatic certificates) and `postgres` profiles. The
+  `deploy-lint` workflow now validates the Caddyfile, shellchecks the backup script, and starts
+  the whole stack and checks a backup archive on every pull request that touches `deploy/`.
+- The image creates `/data` for the app's user, ready for a volume.
 - Optional row filter on the Map columns step: pick a column and tick which of its values
   to assess (for example Status = Active), with value counts and a live row count; the
   filter is shown on the report header and saved in the JSON export (upstream 8051161).
