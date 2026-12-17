@@ -146,10 +146,12 @@ jobs:
         if: failure()
         run: |
           set +e
-          echo '--- pod IP, no policy change'; kubectl -n cca-helm run probe1 --rm -i --restart=Never --image=busybox:1.37 -- wget -T 5 -qO- http://$(kubectl -n cca-helm get pod -l app.kubernetes.io/name=cortex-coverage -o jsonpath='{.items[0].status.podIP}'):8080/healthz
-          echo '--- service'; kubectl -n cca-helm run probe2 --rm -i --restart=Never --image=busybox:1.37 -- wget -T 5 -qO- http://cca-cortex-coverage/healthz
+          echo '--- helm test again with the NetworkPolicy off'
           helm upgrade cca deploy/helm/cortex-coverage -n cca-helm --set image.tag=ci --set networkPolicy.enabled=false --wait
-          echo '--- service, policy off'; kubectl -n cca-helm run probe3 --rm -i --restart=Never --image=busybox:1.37 -- wget -T 5 -qO- http://cca-cortex-coverage/healthz
+          helm test cca -n cca-helm --logs
+          echo '--- and back on'
+          helm upgrade cca deploy/helm/cortex-coverage -n cca-helm --set image.tag=ci --wait
+          helm test cca -n cca-helm --logs
           kubectl -n kube-system logs ds/kindnet --tail=50
           kubectl get all,netpol,pdb -A -o wide
           kubectl -n cca-helm describe pods || true
