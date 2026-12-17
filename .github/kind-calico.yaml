@@ -1,5 +1,5 @@
-# kind cluster for the deploy-lint kind job: Calico instead of kindnet, so NetworkPolicy behaves
-# as on real clusters (kindnet's policy support drops reply traffic under egress rules).
+# kind cluster for the deploy-lint kind job: Calico instead of kindnet, the same NetworkPolicy
+# engine many production clusters run.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 networking:
