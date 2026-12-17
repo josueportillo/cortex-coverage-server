@@ -20,6 +20,6 @@
     "sync-upstream": "node scripts/sync-upstream.mjs"
   },
   "devDependencies": {
-    "prettier": "^3.6.0"
+    "prettier": "^3.10.3"
   }
 }
