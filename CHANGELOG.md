@@ -47,7 +47,12 @@ upstream commit they came from, for example `(upstream c333175)`.
 - Terraform in `deploy/terraform/`: an `aws-ecs` module (new VPC, ECS on Fargate behind an
   ALB with HTTPS, RDS PostgreSQL 17, Secrets Manager, CPU autoscaling) and a `kubernetes-helm`
   module that installs the chart with its Secrets on any cluster, with `aws-ecs` and `aws-eks`
-  examples. `deploy-lint` checks `terraform fmt` and `terraform validate` on each example.
+  examples, then `azure-container-apps` (Container Apps in a VNet with private PostgreSQL
+  Flexible Server) and `gcp-cloud-run` (Cloud Run with direct VPC egress, private Cloud SQL
+  PostgreSQL 17 and Secret Manager) modules and examples. `deploy-lint` checks `terraform fmt`
+  and `terraform validate` on each example.
+- Same-site check on API writes compares hosts only, so the app works behind TLS proxies it
+  is not told about, such as Cloud Run and Container Apps ingress.
 - Optional row filter on the Map columns step: pick a column and tick which of its values
   to assess (for example Status = Active), with value counts and a live row count; the
   filter is shown on the report header and saved in the JSON export (upstream 8051161).
