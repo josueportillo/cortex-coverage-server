@@ -114,7 +114,8 @@ networkPolicy:
   #        kubernetes.io/metadata.name: ingress-nginx
   ingressFrom: []
   egress:
-    # DNS, model providers over HTTPS, and PostgreSQL.
+    # Off: the pods may connect anywhere. On: only DNS, model providers over HTTPS, and PostgreSQL.
+    enabled: true
     dns: true
     httpsPort: 443
     postgresPort: 5432

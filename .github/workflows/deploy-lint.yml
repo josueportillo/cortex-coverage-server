@@ -146,11 +146,12 @@ jobs:
         if: failure()
         run: |
           set +e
-          echo '--- helm test again with the NetworkPolicy off'
-          helm upgrade cca deploy/helm/cortex-coverage -n cca-helm --set image.tag=ci --set networkPolicy.enabled=false --wait
+          echo '--- helm test with the egress rules off'
+          helm upgrade cca deploy/helm/cortex-coverage -n cca-helm --set image.tag=ci --set networkPolicy.egress.enabled=false --wait
           helm test cca -n cca-helm --logs
-          echo '--- and back on'
-          helm upgrade cca deploy/helm/cortex-coverage -n cca-helm --set image.tag=ci --wait
+          echo '--- helm test with ingress from everywhere written out'
+          helm upgrade cca deploy/helm/cortex-coverage -n cca-helm --set image.tag=ci --set 'networkPolicy.ingressFrom[0].namespaceSelector.foo=null' --wait
+          kubectl -n cca-helm get netpol -o yaml | sed -n '/spec:/,$p'
           helm test cca -n cca-helm --logs
           kubectl -n kube-system logs ds/kindnet --tail=50
           kubectl get all,netpol,pdb -A -o wide
