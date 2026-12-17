@@ -35,25 +35,6 @@ spec:
           protocol: TCP
 
 ---
-# Source: cortex-coverage/templates/pdb.yaml
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: cortex-coverage
-  labels:
-    helm.sh/chart: cortex-coverage-0.1.0
-    app.kubernetes.io/name: cortex-coverage
-    app.kubernetes.io/instance: cortex-coverage
-    app.kubernetes.io/version: "0.1.0"
-    app.kubernetes.io/managed-by: Helm
-spec:
-  maxUnavailable: 1
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: cortex-coverage
-      app.kubernetes.io/instance: cortex-coverage
-
----
 # Source: cortex-coverage/templates/serviceaccount.yaml
 apiVersion: v1
 kind: ServiceAccount
@@ -66,6 +47,28 @@ metadata:
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
 automountServiceAccountToken: false
+
+---
+# Source: cortex-coverage/templates/pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cortex-coverage
+  labels:
+    helm.sh/chart: cortex-coverage-0.1.0
+    app.kubernetes.io/name: cortex-coverage
+    app.kubernetes.io/instance: cortex-coverage
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+  annotations:
+    # Keep the data when the release is uninstalled.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
 
 ---
 # Source: cortex-coverage/templates/service.yaml
@@ -103,12 +106,9 @@ metadata:
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
 spec:
-  replicas: 2
+  replicas: 1
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxUnavailable: 0
-      maxSurge: 1
+    type: Recreate
   revisionHistoryLimit: 5
   selector:
     matchLabels:
@@ -185,23 +185,9 @@ spec:
               mountPath: /tmp
       volumes:
         - name: data
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: cortex-coverage
         - name: tmp
           emptyDir:
             medium: Memory
             sizeLimit: 64Mi
-      topologySpreadConstraints:
-        - maxSkew: 1
-          topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
-          labelSelector:
-            matchLabels:
-              app.kubernetes.io/name: cortex-coverage
-              app.kubernetes.io/instance: cortex-coverage
-        - maxSkew: 1
-          topologyKey: topology.kubernetes.io/zone
-          whenUnsatisfiable: ScheduleAnyway
-          labelSelector:
-            matchLabels:
-              app.kubernetes.io/name: cortex-coverage
-              app.kubernetes.io/instance: cortex-coverage

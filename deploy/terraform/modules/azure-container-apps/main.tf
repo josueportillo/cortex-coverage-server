@@ -129,9 +129,9 @@ resource "azurerm_postgresql_flexible_server_database" "this" {
   collation = "en_US.utf8"
 }
 
-resource "random_password" "master_key" {
-  length  = 48
-  special = false
+# 32 random bytes, base64: the format the server expects in CCA_MASTER_KEY.
+resource "random_bytes" "master_key" {
+  length = 32
 }
 
 # ---------------------------------------------------------------- app
@@ -151,7 +151,7 @@ resource "azurerm_container_app_environment" "this" {
 }
 
 locals {
-  database_url  = "postgres://${azurerm_postgresql_flexible_server.this.administrator_login}:${random_password.db.result}@${azurerm_postgresql_flexible_server.this.fqdn}:5432/${azurerm_postgresql_flexible_server_database.this.name}?sslmode=require"
+  database_url  = "postgres://${azurerm_postgresql_flexible_server.this.administrator_login}:${random_password.db.result}@${azurerm_postgresql_flexible_server.this.fqdn}:5432/${azurerm_postgresql_flexible_server_database.this.name}?sslmode=no-verify"
   registry_host = var.registry_username == null ? null : split("/", var.image)[0]
 }
 
@@ -170,7 +170,7 @@ resource "azurerm_container_app" "this" {
 
   secret {
     name  = "master-key"
-    value = random_password.master_key.result
+    value = random_bytes.master_key.base64
   }
 
   dynamic "secret" {

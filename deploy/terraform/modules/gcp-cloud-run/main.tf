@@ -132,15 +132,15 @@ resource "google_sql_user" "this" {
 
 # ---------------------------------------------------------------- secrets
 
-resource "random_password" "master_key" {
-  length  = 48
-  special = false
+# 32 random bytes, base64: the format the server expects in CCA_MASTER_KEY.
+resource "random_bytes" "master_key" {
+  length = 32
 }
 
 locals {
   secrets = {
-    database-url = "postgres://${google_sql_user.this.name}:${random_password.db.result}@${google_sql_database_instance.this.private_ip_address}:5432/${google_sql_database.this.name}?sslmode=require"
-    master-key   = random_password.master_key.result
+    database-url = "postgres://${google_sql_user.this.name}:${random_password.db.result}@${google_sql_database_instance.this.private_ip_address}:5432/${google_sql_database.this.name}?sslmode=no-verify"
+    master-key   = random_bytes.master_key.base64
   }
 }
 
@@ -268,7 +268,7 @@ resource "google_cloud_run_v2_service" "this" {
   ]
 }
 
-# Anyone can reach the page; the app does its own sign-in from M1 on. Set public = false to
+# Anyone can reach the page; the app does its own sign-in. Set public = false to
 # require Google sign-in through IAM (roles/run.invoker) instead.
 resource "google_cloud_run_v2_service_iam_member" "public" {
   count    = var.public ? 1 : 0

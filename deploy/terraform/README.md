@@ -9,9 +9,14 @@ Reusable modules under `modules/`, and ready-to-apply root configurations under 
 | [`examples/azure-container-apps`](examples/azure-container-apps) | Azure Container Apps in a new VNet              | PostgreSQL Flexible Server, private | Container Apps secrets | `*.azurecontainerapps.io`, your domain bound after |
 | [`examples/gcp-cloud-run`](examples/gcp-cloud-run)               | Cloud Run with direct VPC egress                | Cloud SQL PostgreSQL 17, private IP | Secret Manager         | `*.run.app`, your domain mapped after              |
 
-> **M0 status.** The app serves the browser app and its health checks. The database URL and
-> the master key are created and passed to the app now (`CCA_DATABASE_URL`, `CCA_MASTER_KEY`);
-> the server reads them from M1 on.
+The database URL and the master key are created and passed to the app (`CCA_DATABASE_URL`,
+`CCA_MASTER_KEY`). After the first apply, open the app and finish **Setup** with the code from
+the app's log, or set `CCA_SETUP_CODE` (and provider keys such as `ANTHROPIC_API_KEY`) through
+`extra_environment`.
+
+The database connection is encrypted, with `sslmode=no-verify`: Node does not trust the RDS
+and Cloud SQL certificate authorities by default, and each database is reachable only inside
+its private network.
 
 ## Before you start
 

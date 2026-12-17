@@ -52,7 +52,7 @@ variable "image_tag" {
 }
 
 variable "database_url" {
-  description = "PostgreSQL connection URL. Null leaves the app without a database (fine until M1)."
+  description = "PostgreSQL connection URL. Null keeps SQLite on a volume, in one pod."
   type        = string
   default     = null
   sensitive   = true
@@ -97,9 +97,9 @@ resource "kubernetes_namespace_v1" "this" {
   }
 }
 
-resource "random_password" "master_key" {
-  length  = 48
-  special = false
+# 32 random bytes, base64: the format the server expects in CCA_MASTER_KEY.
+resource "random_bytes" "master_key" {
+  length = 32
 }
 
 resource "kubernetes_secret_v1" "master_key" {
@@ -108,7 +108,7 @@ resource "kubernetes_secret_v1" "master_key" {
     namespace = kubernetes_namespace_v1.this.metadata[0].name
   }
   data = {
-    master-key = random_password.master_key.result
+    master-key = random_bytes.master_key.base64
   }
 }
 

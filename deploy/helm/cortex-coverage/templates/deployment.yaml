@@ -1,4 +1,7 @@
 {{- $multi := include "cca.multiReplica" . }}
+{{- if and .Values.database.existingSecret (not .Values.masterKey.existingSecret) }}
+{{- fail "masterKey.existingSecret is required with database.existingSecret: every pod must use the same master key" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,7 +9,7 @@ metadata:
   labels:
     {{- include "cca.labels" . | nindent 4 }}
 spec:
-  {{- if .Values.persistence.enabled }}
+  {{- if include "cca.singlePod" . }}
   replicas: 1
   strategy:
     type: Recreate
@@ -101,7 +104,7 @@ spec:
               mountPath: /tmp
       volumes:
         - name: data
-          {{- if .Values.persistence.enabled }}
+          {{- if include "cca.singlePod" . }}
           persistentVolumeClaim:
             claimName: {{ default (include "cca.fullname" .) .Values.persistence.existingClaim }}
           {{- else }}

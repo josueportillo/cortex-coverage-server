@@ -15,6 +15,10 @@ Check it:
   helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
 {{- if not .Values.database.existingSecret }}
 
-No database Secret is set (database.existingSecret). That is fine until M1; after that the
-server needs PostgreSQL to keep reports and settings across pods.
+No database Secret is set (database.existingSecret), so the app keeps SQLite and its master key
+on the PersistentVolumeClaim, in one pod. For more pods, use PostgreSQL: set database.existingSecret
+and masterKey.existingSecret.
 {{- end }}
+
+First start: open the app and finish Setup with the code from the pod's log:
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "cca.fullname" . }} | grep -i setup
