@@ -28,9 +28,9 @@ jobs:
       - name: Token present
         if: env.UPSTREAM_TOKEN == ''
         run: echo "::warning::UPSTREAM_TOKEN is not set, so cortex-reports cannot be read. Add it under Settings > Secrets."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.UPSTREAM_TOKEN != ''
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.UPSTREAM_TOKEN != ''
         with:
           repository: josueportillo/cortex-reports
