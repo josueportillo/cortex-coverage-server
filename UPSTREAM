@@ -1,6 +1,6 @@
 {
   "repo": "josueportillo/cortex-reports",
-  "ref": "claude/four-features",
-  "commit": "80511612b7a2d192f016396dad629f548837d02f",
-  "syncedAt": "2026-12-08"
+  "ref": "claude/expanded-report",
+  "commit": "e2642acc568933328b80e7989d00ee12dc1f3360",
+  "syncedAt": "2026-12-16"
 }

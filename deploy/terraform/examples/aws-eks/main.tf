@@ -57,7 +57,7 @@ variable "certificate_arn" {
 }
 
 variable "database_url" {
-  description = "PostgreSQL URL, for example from RDS. Null until M1 is fine."
+  description = "PostgreSQL URL, for example from RDS (add ?sslmode=no-verify, or verify-full with a trusted CA). Null keeps SQLite on a volume, in one pod."
   type        = string
   default     = null
   sensitive   = true

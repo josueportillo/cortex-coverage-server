@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Set up · Cortex Coverage Assessment</title>
+    <link rel="stylesheet" href="/_cca/pages.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div><b>Cortex Coverage Assessment</b><small>First-time setup</small></div>
+    </header>
+    <main>
+      <form class="card" id="f">
+        <h1>Set up this server</h1>
+        <p class="note">
+          This creates the first admin account and connects at least one AI provider. The setup code is
+          printed in the server's log on start (look for "First start").
+        </p>
+
+        <label for="code">Setup code</label>
+        <input id="code" autocomplete="off" required placeholder="ABC123-DEF456-789ABC" />
+
+        <h2 style="margin-top: 22px">Your admin account</h2>
+        <div class="row">
+          <div><label for="name">Name</label><input id="name" autocomplete="name" /></div>
+          <div>
+            <label for="email">Email</label><input id="email" type="email" autocomplete="username" required />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="pw">Password</label
+            ><input id="pw" type="password" autocomplete="new-password" required />
+          </div>
+          <div>
+            <label for="pw2">Password again</label
+            ><input id="pw2" type="password" autocomplete="new-password" required />
+          </div>
+        </div>
+        <p class="note" id="pwNote"></p>
+
+        <h2 style="margin-top: 22px">AI providers</h2>
+        <p class="note">
+          Add the API key of at least one provider. Each key is checked with the provider before it is saved,
+          then stored encrypted. Calls are billed to that provider account. You can change these later in
+          Settings.
+        </p>
+        <div id="keys"></div>
+
+        <details>
+          <summary>Optional: Google Slides export</summary>
+          <label for="gid">Google OAuth client ID</label>
+          <input id="gid" placeholder="1234-abc.apps.googleusercontent.com" />
+          <p class="note">
+            Needed only to open infographics in Google Slides. Add this server's address to the client's
+            allowed origins.
+          </p>
+        </details>
+
+        <div style="margin-top: 18px">
+          <button class="btn primary" id="go" type="submit">Finish setup</button>
+        </div>
+        <div class="msg" id="msg"></div>
+      </form>
+    </main>
+    <script src="/_cca/pages.js"></script>
+    <script>
+      const { api, $, esc, say, busy } = window.CCA;
+      const HELP = {
+        anthropic: 'console.anthropic.com, API keys',
+        openai: 'platform.openai.com, API keys',
+        gemini: 'aistudio.google.com, Get API key',
+        deepseek: 'platform.deepseek.com, API keys',
+      };
+      let status;
+      api('setup/status').then((s) => {
+        status = s;
+        if (!s.needed) location.href = '/login';
+        $('#pwNote').textContent = `At least ${s.minPassword} characters.`;
+        $('#keys').innerHTML = s.providers
+          .map((p) =>
+            p.fromEnv
+              ? `<label>${esc(p.label)}</label><div class="note">Set by the server's environment.</div>`
+              : `<label for="k_${p.id}">${esc(p.label)} API key</label><input id="k_${p.id}" type="password" autocomplete="off" placeholder="from ${esc(HELP[p.id])}" />`,
+          )
+          .join('');
+      });
+      $('#f').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if ($('#pw').value !== $('#pw2').value) return say($('#msg'), 'The two passwords differ.', 'err');
+        const keys = {};
+        for (const p of status.providers) {
+          const el = $('#k_' + p.id);
+          if (el && el.value.trim()) keys[p.id] = el.value.trim();
+        }
+        busy(
+          $('#go'),
+          $('#msg'),
+          async () => {
+            say($('#msg'), 'Checking the keys with each provider…');
+            await api('setup', {
+              code: $('#code').value,
+              name: $('#name').value,
+              email: $('#email').value,
+              password: $('#pw').value,
+              keys,
+              googleClientId: $('#gid').value,
+            });
+            location.href = '/';
+          },
+          'Done. Opening the app…',
+        );
+      });
+    </script>
+  </body>
+</html>

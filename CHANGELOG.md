@@ -11,6 +11,28 @@ upstream commit they came from, for example `(upstream c333175)`.
 
 ### Added
 
+- Server core (M1): first-run setup with a setup code from the log, local accounts with admin
+  and analyst roles, and a Settings page for keys, models, people and recent activity.
+- Model providers: Anthropic (Claude Sonnet 5.5, Opus 5.5, Haiku 5.5), OpenAI (GPT-6.2 Sol,
+  GPT-6.3 Astra, GPT-6 Luna), Google Gemini (Gemini 4 Neon, Carbon, Hydrogen) and DeepSeek
+  (Flash, V4 Pro). Keys are checked with the provider and stored encrypted; the picker shows the
+  models each key can use, and admins can add other model IDs.
+- Model calls run as jobs the page polls; stopping a run cancels them on the server.
+- Reports, settings and accounts stored in SQLite, or PostgreSQL with `CCA_DATABASE_URL`.
+- Cortex documentation lookups go through the server, cached for 6 hours for everyone.
+- The Markdown copy of each report is stored on the server with the report.
+- Expanded report: the full use case list with every verdict, gap and suggestion, and the
+  complete gap closure plan, in English or Spanish (upstream 91cb9a1).
+- Word (.docx) report export, built in the browser from the saved results (upstream 5abfc7c).
+- Markdown report that shows the corrected XQL wherever an XQL validation changed a draft,
+  with download and copy (upstream a6e8a66).
+- Presentation: each suggestion in the closure plan describes how it closes the gap
+  (upstream 3ed911e).
+- Interactive presentation of the results: a 16:9 slideshow with three.js 3D charts
+  (coverage donut, MITRE tactic columns) and drill-down panels on every chart, card and
+  row, opened in a pop-up, in a new tab, or fullscreen in presentation mode; three.js
+  0.187.0 is vendored under `web/vendor/three/`. *Download as HTML* saves a standalone copy
+  that opens offline (upstream 6107d18, 6222d5b).
 - Docker Compose deployment in `deploy/compose/`: the app on loopback by default, a nightly
   backup service (SQLite through its backup API, PostgreSQL through `pg_dump`, with
   retention), and `https` (Caddy with automatic certificates) and `postgres` profiles. The
@@ -18,15 +40,14 @@ upstream commit they came from, for example `(upstream c333175)`.
   the whole stack and checks a backup archive on every pull request that touches `deploy/`.
 - Helm chart `cortex-coverage` in `deploy/helm/`: Deployment (non-root, read-only root, no
   capabilities), Service, optional Ingress and HorizontalPodAutoscaler, PodDisruptionBudget,
-  NetworkPolicy, optional PVC for a single SQLite pod, database URL and master key from
-  Secrets by name, and a `helm test`. `deploy/k8s/` holds the chart rendered with its defaults
+  NetworkPolicy, database URL and master key from Secrets by name (without a database Secret,
+  one pod keeps SQLite on a PVC), and a `helm test`. `deploy/k8s/` holds the chart rendered with its defaults
   for `kubectl apply -k`. `deploy-lint` lints the chart with kubeconform, fails when
   `deploy/k8s/` is stale, and installs both into a kind cluster on every pull request.
 - Terraform in `deploy/terraform/`: an `aws-ecs` module (new VPC, ECS on Fargate behind an
   ALB with HTTPS, RDS PostgreSQL 17, Secrets Manager, CPU autoscaling) and a `kubernetes-helm`
   module that installs the chart with its Secrets on any cluster, with `aws-ecs` and `aws-eks`
   examples. `deploy-lint` checks `terraform fmt` and `terraform validate` on each example.
-- The image creates `/data` for the app's user, ready for a volume.
 - Optional row filter on the Map columns step: pick a column and tick which of its values
   to assess (for example Status = Active), with value counts and a live row count; the
   filter is shown on the report header and saved in the JSON export (upstream 8051161).
@@ -43,3 +64,7 @@ upstream commit they came from, for example `(upstream c333175)`.
 - CI workflows: `ci`, `image` (smoke test, Trivy, SBOM; push and sign on tags),
   `deploy-lint`, `eval` (scaffold, no provider keys yet) and `upstream-watch`; Dependabot.
 - Dockerfile for a non-root `linux/amd64` and `linux/arm64` image.
+
+### Changed
+
+- Reports no longer show the AI model name (upstream e2642ac).

@@ -9,9 +9,13 @@ Reusable modules under `modules/`, and ready-to-apply root configurations under 
 
 Azure (Container Apps) and GCP (Cloud Run) follow.
 
-> **M0 status.** The app serves the browser app and its health checks. The database URL and
-> the master key are created and passed to the app now (`CCA_DATABASE_URL`, `CCA_MASTER_KEY`);
-> the server reads them from M1 on.
+The database URL and the master key are created and passed to the app (`CCA_DATABASE_URL`,
+`CCA_MASTER_KEY`). After the first apply, open the app and finish **Setup** with the code from
+the app's log, or set `CCA_SETUP_CODE` (and provider keys such as `ANTHROPIC_API_KEY`) through
+`extra_environment`.
+
+The database connection is encrypted. On AWS it uses `sslmode=no-verify`: Node does not trust
+the RDS certificate authority by default, and the database is reachable only inside the VPC.
 
 ## Before you start
 

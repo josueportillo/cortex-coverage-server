@@ -56,14 +56,14 @@ resource "aws_secretsmanager_secret" "database_url" {
 
 resource "aws_secretsmanager_secret_version" "database_url" {
   secret_id     = aws_secretsmanager_secret.database_url.id
-  secret_string = "postgres://${aws_db_instance.this.username}:${random_password.db.result}@${aws_db_instance.this.endpoint}/${aws_db_instance.this.db_name}?sslmode=require"
+  secret_string = "postgres://${aws_db_instance.this.username}:${random_password.db.result}@${aws_db_instance.this.endpoint}/${aws_db_instance.this.db_name}?sslmode=no-verify"
 }
 
-# Encrypts the provider API keys the app stores in the database (M1). Losing it makes those
+# Encrypts the provider API keys the app stores in the database. Losing it makes those
 # keys unreadable, so it is kept apart from the database and its backups.
-resource "random_password" "master_key" {
-  length  = 48
-  special = false
+# 32 random bytes, base64: the format the server expects in CCA_MASTER_KEY.
+resource "random_bytes" "master_key" {
+  length = 32
 }
 
 resource "aws_secretsmanager_secret" "master_key" {
@@ -75,5 +75,5 @@ resource "aws_secretsmanager_secret" "master_key" {
 
 resource "aws_secretsmanager_secret_version" "master_key" {
   secret_id     = aws_secretsmanager_secret.master_key.id
-  secret_string = random_password.master_key.result
+  secret_string = random_bytes.master_key.base64
 }

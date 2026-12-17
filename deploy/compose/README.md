@@ -10,9 +10,9 @@ HTTPS and PostgreSQL.
 | `caddy`    | `--profile https`    | HTTPS on ports 80 and 443 with automatic certificates for `CCA_DOMAIN`        |
 | `postgres` | `--profile postgres` | PostgreSQL 17, reachable only on the Compose network                          |
 
-> **M0 status.** The app serves the browser app and its health checks; the API, the database
-> and provider keys arrive in M1. The `postgres` profile starts and is backed up already, but
-> the app only connects to it from M1. Until then `/data` stays empty.
+Without the `postgres` profile the app keeps its SQLite database and its master key in `/data`,
+and the nightly backup holds both. With it, also set `CCA_DATABASE_URL` and `CCA_MASTER_KEY` in
+`.env` (see `.env.example`), and keep a copy of the master key apart from the backups.
 
 ## Start
 
@@ -25,7 +25,8 @@ docker compose up -d --build    # builds the image from this checkout
 docker compose ps               # app should be "healthy"
 ```
 
-Open http://127.0.0.1:8080. To reach it from other machines, either set `CCA_BIND=0.0.0.0`
+Open http://127.0.0.1:8080 and finish **Setup** with the code from `docker compose logs app`
+(or the `CCA_SETUP_CODE` you set). To reach it from other machines, either set `CCA_BIND=0.0.0.0`
 (plain HTTP) or use the `https` profile.
 
 ### HTTPS
@@ -101,6 +102,11 @@ To run a published release instead of building, set `CCA_VERSION` to its version
 | `CCA_HTTP_PORT`         | `8080`                                         | Host port the app is published on                            |
 | `CCA_LOG_LEVEL`         | `info`                                         | App log level                                                |
 | `CCA_DOMAIN`            | `localhost`                                    | Public name for the `https` profile                          |
+| `CCA_PUBLIC_URL`        | (empty)                                        | The address people open                                      |
+| `CCA_SETUP_CODE`        | (random, in the app's log)                     | First-run setup code                                         |
+| `*_API_KEY`             | (empty)                                        | Provider keys; can also be entered in the app                |
+| `CCA_DATABASE_URL`      | (empty: SQLite)                                | Set with the `postgres` profile                              |
+| `CCA_MASTER_KEY`        | (empty: a file in `/data`)                     | Required with the `postgres` profile                         |
 | `CCA_POSTGRES_DB`       | `cortex_coverage`                              | Database name                                                |
 | `CCA_POSTGRES_USER`     | `cortex_coverage`                              | Database user                                                |
 | `CCA_POSTGRES_PASSWORD` | (empty)                                        | Required with the `postgres` profile                         |

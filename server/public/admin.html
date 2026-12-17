@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings · Cortex Coverage Assessment</title>
+    <link rel="stylesheet" href="/_cca/pages.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div><b>Cortex Coverage Assessment</b><small>Server settings</small></div>
+      <a href="/">Back to the app</a>
+    </header>
+    <main>
+      <section class="card">
+        <h2>AI providers</h2>
+        <p class="note">
+          Keys are checked with the provider before they are saved, and stored encrypted. Keys set in the
+          server's environment are managed there.
+        </p>
+        <table id="providers"></table>
+        <div class="msg" id="provMsg"></div>
+      </section>
+
+      <section class="card">
+        <h2>Models</h2>
+        <label for="defModel">Default model for new assessments</label>
+        <div class="row">
+          <select id="defModel"></select>
+          <button class="btn shrink" id="defSave" type="button">Save</button>
+        </div>
+        <div class="msg" id="defMsg"></div>
+        <p class="note">
+          The picker shows the models each key can use. To offer another model of a provider, add its exact
+          model ID here.
+        </p>
+        <table id="custom"></table>
+        <div class="row" style="margin-top: 8px">
+          <select id="cProv"></select>
+          <input id="cId" placeholder="model ID, e.g. claude-fable-5-2" />
+          <input id="cLabel" placeholder="name shown (optional)" />
+          <button class="btn shrink" id="cAdd" type="button">Add</button>
+        </div>
+        <div class="msg" id="cMsg"></div>
+      </section>
+
+      <section class="card">
+        <h2>People</h2>
+        <table id="users"></table>
+        <details>
+          <summary>Add a person</summary>
+          <div class="row">
+            <div><label for="uName">Name</label><input id="uName" /></div>
+            <div><label for="uEmail">Email</label><input id="uEmail" type="email" /></div>
+          </div>
+          <div class="row">
+            <div>
+              <label for="uPw">First password</label
+              ><input id="uPw" type="password" autocomplete="new-password" />
+            </div>
+            <div>
+              <label for="uRole">Role</label
+              ><select id="uRole">
+                <option value="analyst">Analyst: runs assessments</option>
+                <option value="admin">Admin: also manages settings and people</option>
+              </select>
+            </div>
+            <button class="btn primary" id="uAdd" type="button">Add</button>
+          </div>
+          <p class="note">Give them the password yourself; they can change it under "Your password".</p>
+        </details>
+        <div class="msg" id="uMsg"></div>
+      </section>
+
+      <section class="card">
+        <h2>Google Slides export</h2>
+        <div class="row">
+          <div>
+            <label for="gid">Google OAuth client ID</label
+            ><input id="gid" placeholder="1234-abc.apps.googleusercontent.com" />
+          </div>
+          <button class="btn shrink" id="gSave" type="button">Save</button>
+        </div>
+        <div class="msg" id="gMsg"></div>
+      </section>
+
+      <section class="card">
+        <h2>Your password</h2>
+        <div class="row">
+          <div>
+            <label for="pCur">Current</label
+            ><input id="pCur" type="password" autocomplete="current-password" />
+          </div>
+          <div>
+            <label for="pNew">New</label><input id="pNew" type="password" autocomplete="new-password" />
+          </div>
+          <button class="btn shrink" id="pSave" type="button">Change</button>
+        </div>
+        <div class="msg" id="pMsg"></div>
+      </section>
+
+      <section class="card">
+        <h2>Recent activity</h2>
+        <table id="audit"></table>
+        <p class="note" id="about"></p>
+      </section>
+    </main>
+    <script src="/_cca/pages.js"></script>
+    <script>
+      const { api, $, esc, say, busy } = window.CCA;
+      let S, ME;
+      const PROV = {
+        anthropic: 'Anthropic (Claude)',
+        openai: 'OpenAI',
+        gemini: 'Google Gemini',
+        deepseek: 'DeepSeek',
+      };
+
+      async function load() {
+        [S, ME] = await Promise.all([api('admin/settings'), api('auth/me')]);
+        $('#providers').innerHTML =
+          '<tr><th>Provider</th><th>Key</th><th></th></tr>' +
+          S.providers
+            .map(
+              (p) =>
+                `<tr><td>${esc(p.label)}</td><td>${
+                  p.fromEnv
+                    ? '<span class="pill on">set by environment</span>'
+                    : p.configured
+                      ? '<span class="pill on">set up</span>'
+                      : '<span class="pill">not set up</span>'
+                }</td><td>${
+                  p.fromEnv
+                    ? ''
+                    : `<div class="row"><input type="password" autocomplete="off" data-k="${p.id}" placeholder="${p.configured ? 'new key to replace it' : 'API key'}" /><button class="btn sm shrink" data-save="${p.id}" type="button">Save</button>${p.configured ? `<button class="btn sm danger shrink" data-del="${p.id}" type="button">Remove</button>` : ''}</div>`
+                }</td></tr>`,
+            )
+            .join('');
+        $('#defModel').innerHTML = S.models.length
+          ? S.models
+              .map(
+                (m) =>
+                  `<option value="${esc(m.id)}" ${m.id === S.defaultModel ? 'selected' : ''}>${esc(PROV[m.provider])}: ${esc(m.label)}</option>`,
+              )
+              .join('')
+          : '<option value="">No model yet: add a provider key above</option>';
+        $('#custom').innerHTML = S.customModels.length
+          ? '<tr><th>Provider</th><th>Model ID</th><th>Name</th><th></th></tr>' +
+            S.customModels
+              .map(
+                (c, i) =>
+                  `<tr><td>${esc(PROV[c.provider])}</td><td><code>${esc(c.id)}</code></td><td>${esc(c.label)}</td><td><button class="btn sm danger" data-cdel="${i}" type="button">Remove</button></td></tr>`,
+              )
+              .join('')
+          : '';
+        $('#cProv').innerHTML = Object.entries(PROV)
+          .map(([id, l]) => `<option value="${id}">${esc(l)}</option>`)
+          .join('');
+        $('#gid').value = S.googleClientId || '';
+        const { users } = await api('admin/users');
+        $('#users').innerHTML =
+          '<tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th></th></tr>' +
+          users
+            .map(
+              (u) => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td><select data-role="${u.id}">
+                <option value="analyst" ${u.role === 'analyst' ? 'selected' : ''}>Analyst</option>
+                <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option></select></td>
+                <td>${u.last_login_at ? new Date(Number(u.last_login_at)).toLocaleString() : 'never'}</td>
+                <td>${u.id === ME.user.id ? '<span class="note">you</span>' : `<button class="btn sm" data-reset="${u.id}" type="button">New password</button> <button class="btn sm danger" data-udel="${u.id}" type="button">Remove</button>`}</td></tr>`,
+            )
+            .join('');
+        const { entries } = await api('admin/audit');
+        $('#audit').innerHTML =
+          '<tr><th>When</th><th>Who</th><th>What</th></tr>' +
+          entries
+            .slice(0, 50)
+            .map(
+              (a) =>
+                `<tr><td>${new Date(Number(a.at)).toLocaleString()}</td><td>${esc(a.email || (a.detail && a.detail.email) || '')}</td><td>${esc(a.action.replace(/_/g, ' '))}${a.detail && a.detail.provider ? ': ' + esc(PROV[a.detail.provider]) : ''}</td></tr>`,
+            )
+            .join('');
+        $('#about').textContent =
+          `Database: ${S.database === 'postgres' ? 'PostgreSQL' : 'SQLite'}. Master key: ${S.masterKey === 'env' ? 'from CCA_MASTER_KEY' : 'master.key file in the data folder'}.`;
+      }
+
+      document.addEventListener('click', (e) => {
+        const t = e.target;
+        if (t.dataset.save) {
+          const key = $(`input[data-k="${t.dataset.save}"]`).value.trim();
+          if (!key) return say($('#provMsg'), 'Paste the key first.', 'err');
+          busy(
+            t,
+            $('#provMsg'),
+            async () => {
+              say($('#provMsg'), 'Checking the key with the provider…');
+              await api('admin/providers/' + t.dataset.save, { key });
+              await load();
+            },
+            'Saved.',
+          );
+        } else if (t.dataset.del) {
+          if (!confirm(`Remove the ${PROV[t.dataset.del]} key? Its models disappear from the picker.`))
+            return;
+          busy(
+            t,
+            $('#provMsg'),
+            async () => {
+              await api('admin/providers/' + t.dataset.del, { key: null });
+              await load();
+            },
+            'Removed.',
+          );
+        } else if (t.dataset.cdel !== undefined) {
+          const list = S.customModels.filter((_, i) => i !== Number(t.dataset.cdel));
+          busy(
+            t,
+            $('#cMsg'),
+            async () => {
+              await api('admin/settings', { customModels: list });
+              await load();
+            },
+            'Removed.',
+          );
+        } else if (t.dataset.reset) {
+          const pw = prompt('New password for this person (at least 12 characters):');
+          if (!pw) return;
+          busy(
+            t,
+            $('#uMsg'),
+            () => api('admin/users/' + t.dataset.reset, { password: pw }),
+            'Password changed. They are signed out everywhere.',
+          );
+        } else if (t.dataset.udel) {
+          if (!confirm('Remove this person? Their reports stay.')) return;
+          busy(
+            t,
+            $('#uMsg'),
+            async () => {
+              await api('admin/users/' + t.dataset.udel, undefined, 'DELETE');
+              await load();
+            },
+            'Removed.',
+          );
+        }
+      });
+      document.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.dataset.role)
+          busy(
+            t,
+            $('#uMsg'),
+            async () => {
+              try {
+                await api('admin/users/' + t.dataset.role, { role: t.value });
+              } finally {
+                await load();
+              }
+            },
+            'Role changed.',
+          );
+      });
+      $('#defSave').addEventListener('click', (e) =>
+        busy(
+          e.target,
+          $('#defMsg'),
+          () => api('admin/settings', { defaultModel: $('#defModel').value }),
+          'Saved.',
+        ),
+      );
+      $('#cAdd').addEventListener('click', (e) => {
+        const c = {
+          provider: $('#cProv').value,
+          id: $('#cId').value.trim(),
+          label: $('#cLabel').value.trim(),
+        };
+        if (!c.id) return say($('#cMsg'), 'Enter the model ID.', 'err');
+        busy(
+          e.target,
+          $('#cMsg'),
+          async () => {
+            await api('admin/settings', { customModels: [...S.customModels, c] });
+            $('#cId').value = $('#cLabel').value = '';
+            await load();
+          },
+          'Added. It shows up in the picker when that provider has a key.',
+        );
+      });
+      $('#uAdd').addEventListener('click', (e) =>
+        busy(
+          e.target,
+          $('#uMsg'),
+          async () => {
+            await api('admin/users', {
+              name: $('#uName').value,
+              email: $('#uEmail').value,
+              password: $('#uPw').value,
+              role: $('#uRole').value,
+            });
+            $('#uName').value = $('#uEmail').value = $('#uPw').value = '';
+            await load();
+          },
+          'Added.',
+        ),
+      );
+      $('#gSave').addEventListener('click', (e) =>
+        busy(
+          e.target,
+          $('#gMsg'),
+          () => api('admin/settings', { googleClientId: $('#gid').value.trim() }),
+          'Saved.',
+        ),
+      );
+      $('#pSave').addEventListener('click', (e) =>
+        busy(
+          e.target,
+          $('#pMsg'),
+          async () => {
+            await api('auth/password', { current: $('#pCur').value, password: $('#pNew').value });
+            $('#pCur').value = $('#pNew').value = '';
+          },
+          'Password changed.',
+        ),
+      );
+      load().catch((e) => say($('#provMsg'), e.message, 'err'));
+    </script>
+  </body>
+</html>
