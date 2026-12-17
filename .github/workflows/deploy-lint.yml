@@ -68,9 +68,34 @@ jobs:
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
           for chart in deploy/helm/*/; do
-            helm lint "$chart"
+            helm lint --strict "$chart"
             helm template ci "$chart" | ./kubeconform -strict -summary -
+            # Every optional part switched on at once.
+            helm template ci "$chart" --set ingress.enabled=true --set autoscaling.enabled=true \
+              --set database.existingSecret=db --set masterKey.existingSecret=mk \
+              --set 'ingress.tls[0].secretName=tls' --set 'ingress.tls[0].hosts[0]=cortex-coverage.example.com' |
+              ./kubeconform -strict -summary -
+            helm template ci "$chart" --set persistence.enabled=true | ./kubeconform -strict -summary -
           done
+
+      - name: Plain manifests match the chart
+        if: hashFiles('deploy/k8s/kustomization.yaml') != ''
+        run: |
+          helm template cortex-coverage deploy/helm/cortex-coverage -n cortex-coverage --skip-tests > /tmp/rendered.yaml
+          if ! diff -u deploy/k8s/cortex-coverage.yaml /tmp/rendered.yaml; then
+            echo "::error::deploy/k8s/cortex-coverage.yaml is stale. Regenerate it (see deploy/k8s/README.md), or take the rendered-manifests artifact."
+            mkdir -p /tmp/out && cp /tmp/rendered.yaml /tmp/out/cortex-coverage.yaml
+            exit 1
+          fi
+          kubectl kustomize deploy/k8s | ./kubeconform -strict -summary -
+
+      - name: Upload the rendered manifests
+        if: failure() && hashFiles('deploy/k8s/kustomization.yaml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-manifests
+          path: /tmp/out/
+          if-no-files-found: ignore
 
       - uses: hashicorp/setup-terraform@v3
         if: hashFiles('deploy/terraform/**/*.tf') != ''
@@ -86,3 +111,51 @@ jobs:
       - name: Nothing to lint yet
         if: hashFiles('deploy/compose/compose.yaml', 'deploy/helm/**/Chart.yaml', 'deploy/terraform/**/*.tf') == ''
         run: echo "::notice::deploy/ has no Compose, Helm or Terraform files yet (they arrive in M2 to M4)."
+
+  # Installs the chart and the plain manifests into a throwaway kind cluster with the image
+  # built from this commit, and runs helm test.
+  kind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: cca
+          config: .github/kind-calico.yaml
+      - name: Calico, for NetworkPolicy
+        run: |
+          kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.29.3/manifests/calico.yaml
+          kubectl -n kube-system rollout status ds/calico-node --timeout=5m
+          kubectl -n kube-system rollout status deploy/calico-kube-controllers --timeout=5m
+          kubectl wait --for=condition=Ready nodes --all --timeout=3m
+      - name: Build the image and load it into kind
+        run: |
+          docker build -t ghcr.io/josueportillo/cortex-coverage-server:ci .
+          kind load docker-image ghcr.io/josueportillo/cortex-coverage-server:ci --name cca
+      - name: Helm install and test
+        run: |
+          kubectl create namespace cca-helm
+          kubectl label namespace cca-helm pod-security.kubernetes.io/enforce=restricted
+          helm install cca deploy/helm/cortex-coverage -n cca-helm --set image.tag=ci --wait --timeout 3m
+          helm test cca -n cca-helm --logs
+      - name: Plain manifests apply and roll out
+        run: |
+          mkdir -p /tmp/overlay
+          cp -r deploy/k8s /tmp/overlay/base
+          cat > /tmp/overlay/kustomization.yaml <<'EOF'
+          apiVersion: kustomize.config.k8s.io/v1beta1
+          kind: Kustomization
+          resources: [base]
+          images:
+            - name: ghcr.io/josueportillo/cortex-coverage-server
+              newTag: ci
+          EOF
+          kubectl apply -k /tmp/overlay
+          kubectl -n cortex-coverage rollout status deploy/cortex-coverage --timeout=3m
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl get all,netpol,pdb -A -o wide
+          kubectl -n cca-helm describe pods || true
+          kubectl -n cortex-coverage describe pods || true

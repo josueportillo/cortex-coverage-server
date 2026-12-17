@@ -1,0 +1,11 @@
+# kubectl apply -k deploy/k8s
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cortex-coverage
+resources:
+  - namespace.yaml
+  - cortex-coverage.yaml
+# Pin the image to a release, for example:
+# images:
+#   - name: ghcr.io/josueportillo/cortex-coverage-server
+#     newTag: 0.1.0

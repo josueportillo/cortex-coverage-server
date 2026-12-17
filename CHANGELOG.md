@@ -38,6 +38,12 @@ upstream commit they came from, for example `(upstream c333175)`.
   retention), and `https` (Caddy with automatic certificates) and `postgres` profiles. The
   `deploy-lint` workflow now validates the Caddyfile, shellchecks the backup script, and starts
   the whole stack and checks a backup archive on every pull request that touches `deploy/`.
+- Helm chart `cortex-coverage` in `deploy/helm/`: Deployment (non-root, read-only root, no
+  capabilities), Service, optional Ingress and HorizontalPodAutoscaler, PodDisruptionBudget,
+  NetworkPolicy, database URL and master key from Secrets by name (without a database Secret,
+  one pod keeps SQLite on a PVC), and a `helm test`. `deploy/k8s/` holds the chart rendered with its defaults
+  for `kubectl apply -k`. `deploy-lint` lints the chart with kubeconform, fails when
+  `deploy/k8s/` is stale, and installs both into a kind cluster on every pull request.
 - Optional row filter on the Map columns step: pick a column and tick which of its values
   to assess (for example Status = Active), with value counts and a live row count; the
   filter is shown on the report header and saved in the JSON export (upstream 8051161).
