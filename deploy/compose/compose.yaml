@@ -6,7 +6,7 @@
 #
 # Profiles add services:
 #   --profile https     Caddy in front of the app, with automatic HTTPS for CCA_DOMAIN
-#   --profile postgres  PostgreSQL instead of the built-in SQLite (the app connects to it from M1)
+#   --profile postgres  PostgreSQL instead of the built-in SQLite (also set CCA_DATABASE_URL)
 #
 # See README.md in this folder for every setting.
 
@@ -28,6 +28,21 @@ services:
     pull_policy: ${CCA_PULL_POLICY:-missing}
     environment:
       CCA_LOG_LEVEL: ${CCA_LOG_LEVEL:-info}
+      CCA_PUBLIC_URL: ${CCA_PUBLIC_URL:-}
+      CCA_SETUP_CODE: ${CCA_SETUP_CODE:-}
+      # Empty: SQLite in /data, and a master key the app creates in /data (both in the backups).
+      CCA_DATABASE_URL: ${CCA_DATABASE_URL:-}
+      CCA_MASTER_KEY: ${CCA_MASTER_KEY:-}
+      # Optional: keys set here win over keys entered in the app, and cannot be changed there.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    depends_on:
+      # Waits for PostgreSQL when the postgres profile is on; ignored otherwise.
+      postgres:
+        condition: service_healthy
+        required: false
     ports:
       # Loopback only by default. With the https profile, Caddy is the public entry point.
       - '${CCA_BIND:-127.0.0.1}:${CCA_HTTP_PORT:-8080}:8080'

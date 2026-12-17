@@ -39,11 +39,15 @@ jobs:
         working-directory: deploy/compose
         run: |
           cp .env.example .env
-          sed -i "s/^CCA_POSTGRES_PASSWORD=.*/CCA_POSTGRES_PASSWORD=ci-$RANDOM$RANDOM/" .env
+          sed -i "s/^CCA_POSTGRES_PASSWORD=.*/CCA_POSTGRES_PASSWORD=ci$RANDOM$RANDOM/" .env
+          sed -i "s|^# CCA_DATABASE_URL=|CCA_DATABASE_URL=|; s|^CCA_MASTER_KEY=.*|CCA_MASTER_KEY=$(openssl rand -base64 32)|" .env
           docker compose --profile https --profile postgres up -d --build --wait --wait-timeout 180
           curl -fsS http://127.0.0.1:8080/healthz
-          curl -fsS http://127.0.0.1:8080/ | grep -q CCA_SERVER_EDITION
+          # The app is on PostgreSQL and waits for its first setup, also through Caddy.
+          curl -fsS http://127.0.0.1:8080/readyz | grep -q '"database":"postgres"'
+          curl -fsS http://127.0.0.1:8080/api/setup/status | grep -q '"needed":true'
           curl -fsSk --resolve localhost:443:127.0.0.1 https://localhost/healthz
+          test "$(curl -sk --resolve localhost:443:127.0.0.1 -o /dev/null -w '%{redirect_url}' https://localhost/)" = https://localhost/setup
           # A SQLite file and a plain file in /data, so the backup has both kinds to copy.
           docker compose exec -T backup sh -c 'sqlite3 /data/ci.db "create table t(x); insert into t values (42);" && echo hi > /data/note.txt'
           docker compose run --rm backup once
