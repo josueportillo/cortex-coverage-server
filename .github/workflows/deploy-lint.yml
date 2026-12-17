@@ -102,7 +102,7 @@ jobs:
       - name: Terraform fmt and validate
         if: hashFiles('deploy/terraform/**/*.tf') != ''
         run: |
-          terraform fmt -check -recursive deploy/terraform
+          terraform fmt -check -diff -recursive deploy/terraform
           for dir in deploy/terraform/examples/*/; do
             terraform -chdir="$dir" init -backend=false -input=false
             terraform -chdir="$dir" validate
