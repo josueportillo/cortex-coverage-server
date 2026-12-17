@@ -11,13 +11,21 @@ upstream commit they came from, for example `(upstream c333175)`.
 
 ### Added
 
+- Server core (M1): first-run setup with a setup code from the log, local accounts with admin
+  and analyst roles, and a Settings page for keys, models, people and recent activity.
+- Model providers: Anthropic (Claude Sonnet 5.5, Opus 5.5, Haiku 5.5), OpenAI (GPT-6.2 Sol,
+  GPT-6.3 Astra, GPT-6 Luna), Google Gemini (Gemini 4 Neon, Carbon, Hydrogen) and DeepSeek
+  (Flash, V4 Pro). Keys are checked with the provider and stored encrypted; the picker shows the
+  models each key can use, and admins can add other model IDs.
+- Model calls run as jobs the page polls; stopping a run cancels them on the server.
+- Reports, settings and accounts stored in SQLite, or PostgreSQL with `CCA_DATABASE_URL`.
+- Cortex documentation lookups go through the server, cached for 6 hours for everyone.
+- The Markdown copy of each report is stored on the server with the report.
 - Expanded report: the full use case list with every verdict, gap and suggestion, and the
   complete gap closure plan, in English or Spanish (upstream 91cb9a1).
 - Word (.docx) report export, built in the browser from the saved results (upstream 5abfc7c).
 - Markdown report that shows the corrected XQL wherever an XQL validation changed a draft,
-  with download and copy. The local app also writes a copy to disk through `/api/markdown`;
-  the server edition skips that step (it runs only in local mode), so a server-side copy is
-  left for M1 (upstream a6e8a66).
+  with download and copy (upstream a6e8a66).
 - Presentation: each suggestion in the closure plan describes how it closes the gap
   (upstream 3ed911e).
 

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# M0 image: the server skeleton plus the browser app. M2 adds Chromium for PDF export.
+# The server and the browser app. M2 adds Chromium for PDF export.
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /src
@@ -14,7 +14,8 @@ ENV NODE_ENV=production \
     CCA_HOST=0.0.0.0 \
     CCA_PORT=8080 \
     CCA_WEB_DIR=/app/web \
-    CCA_PUBLIC_DIR=/app/server/public
+    CCA_PUBLIC_DIR=/app/server/public \
+    CCA_DATA_DIR=/data
 WORKDIR /app
 # Security updates for the OS, and no npm or corepack at runtime (the server never needs them;
 # the copies bundled with the base image carry most of its scanner findings).
@@ -26,6 +27,8 @@ COPY --from=build /src/server/package.json ./server/
 COPY --from=build /src/server/dist ./server/dist
 COPY server/public ./server/public
 COPY web ./web
+# The SQLite database (and, without CCA_MASTER_KEY, the master key) live in /data: mount a volume there.
+RUN mkdir /data && chown node:node /data
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
