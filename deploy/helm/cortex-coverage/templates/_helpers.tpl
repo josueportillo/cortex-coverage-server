@@ -44,6 +44,11 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{/* More than one pod can run at once: PDB and topology spread only make sense then. */}}
+{{/* Without a database Secret the app keeps SQLite in /data: one pod, on a volume. */}}
+{{- define "cca.singlePod" -}}
+{{- if or .Values.persistence.enabled (not .Values.database.existingSecret) }}true{{ end }}
+{{- end }}
+
 {{- define "cca.multiReplica" -}}
-{{- if and (not .Values.persistence.enabled) (or .Values.autoscaling.enabled (gt (int .Values.replicaCount) 1)) }}true{{ end }}
+{{- if and (not (include "cca.singlePod" .)) (or .Values.autoscaling.enabled (gt (int .Values.replicaCount) 1)) }}true{{ end }}
 {{- end }}

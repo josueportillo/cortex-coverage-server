@@ -16,11 +16,13 @@ fullnameOverride: ''
 
 logLevel: info
 
-# The database and the master key are read by the server from M1 on. Both come from Secrets you
-# create yourself (or with External Secrets, Sealed Secrets, the CSI driver...); the chart never
-# holds their values.
+# The database and the master key come from Secrets you create yourself (or with External
+# Secrets, Sealed Secrets, the CSI driver...); the chart never holds their values. Without a
+# database Secret the app keeps SQLite on a PersistentVolumeClaim and runs as one pod; with one,
+# the master key Secret is required too.
 database:
-  # A Secret with a PostgreSQL connection URL, postgres://user:password@host:5432/db?sslmode=require
+  # A Secret with a PostgreSQL connection URL, postgres://user:password@host:5432/db?sslmode=verify-full
+  # (sslmode=no-verify encrypts without checking the server's certificate)
   existingSecret: ''
   urlKey: url
 masterKey:
@@ -83,9 +85,9 @@ resources:
   limits:
     memory: 512Mi
 
-# /data. With persistence off it is an emptyDir, which is right once the database is PostgreSQL.
-# Turn it on only for a single replica that keeps SQLite on a volume: the chart then runs one
-# pod with the Recreate strategy.
+# /data. Without a database Secret it is always a PersistentVolumeClaim for SQLite (one pod, Recreate
+# strategy). With PostgreSQL it is an emptyDir, unless you turn this on, which also limits the
+# app to one pod.
 persistence:
   enabled: false
   existingClaim: ''
