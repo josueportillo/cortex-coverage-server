@@ -28,13 +28,16 @@ upstream commit they came from, for example `(upstream c333175)`.
   with download and copy (upstream a6e8a66).
 - Presentation: each suggestion in the closure plan describes how it closes the gap
   (upstream 3ed911e).
-
 - Interactive presentation of the results: a 16:9 slideshow with three.js 3D charts
   (coverage donut, MITRE tactic columns) and drill-down panels on every chart, card and
   row, opened in a pop-up, in a new tab, or fullscreen in presentation mode; three.js
   0.187.0 is vendored under `web/vendor/three/`. *Download as HTML* saves a standalone copy
   that opens offline (upstream 6107d18, 6222d5b).
-
+- Docker Compose deployment in `deploy/compose/`: the app on loopback by default, a nightly
+  backup service (SQLite through its backup API, PostgreSQL through `pg_dump`, with
+  retention), and `https` (Caddy with automatic certificates) and `postgres` profiles. The
+  `deploy-lint` workflow now validates the Caddyfile, shellchecks the backup script, and starts
+  the whole stack and checks a backup archive on every pull request that touches `deploy/`.
 - Optional row filter on the Map columns step: pick a column and tick which of its values
   to assess (for example Status = Active), with value counts and a live row count; the
   filter is shown on the report header and saved in the JSON export (upstream 8051161).
