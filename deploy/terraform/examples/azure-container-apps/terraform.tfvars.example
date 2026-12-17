@@ -1,0 +1,9 @@
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "eastus2"
+# Must be unique in Azure: it also names the PostgreSQL server.
+name  = "cortex-coverage-acme"
+image = "ghcr.io/josueportillo/cortex-coverage-server:0.1.0"
+
+# While the GHCR package is private:
+# registry_username = "your-github-user"
+# registry_password = "ghp_..."   # better: TF_VAR_registry_password in the environment
