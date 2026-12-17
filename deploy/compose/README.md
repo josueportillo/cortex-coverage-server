@@ -87,27 +87,27 @@ git pull
 docker compose up -d --build
 ```
 
-To run a published release instead of building, set `CCA_VERSION=vX.Y.Z` and
+To run a published release instead of building, set `CCA_VERSION` to its version without the `v` (for example `0.1.0`) and
 `CCA_PULL_POLICY=always` in `.env`, then `docker compose pull && docker compose up -d`.
 
 ## Settings
 
-| Variable                | Default                                        | Meaning                                                |
-| ----------------------- | ---------------------------------------------- | ------------------------------------------------------ |
-| `CCA_IMAGE`             | `ghcr.io/josueportillo/cortex-coverage-server` | Image name                                             |
-| `CCA_VERSION`           | `latest`                                       | Image tag                                              |
-| `CCA_PULL_POLICY`       | `missing`                                      | `missing` builds when the image is not there; `always` |
-| `CCA_BIND`              | `127.0.0.1`                                    | Host address the app is published on                   |
-| `CCA_HTTP_PORT`         | `8080`                                         | Host port the app is published on                      |
-| `CCA_LOG_LEVEL`         | `info`                                         | App log level                                          |
-| `CCA_DOMAIN`            | `localhost`                                    | Public name for the `https` profile                    |
-| `CCA_POSTGRES_DB`       | `cortex_coverage`                              | Database name                                          |
-| `CCA_POSTGRES_USER`     | `cortex_coverage`                              | Database user                                          |
-| `CCA_POSTGRES_PASSWORD` | (empty)                                        | Required with the `postgres` profile                   |
-| `CCA_BACKUP_AT`         | `02:00`                                        | Nightly backup time, `HH:MM`                           |
-| `CCA_TZ`                | `UTC`                                          | Time zone for `CCA_BACKUP_AT`                          |
-| `CCA_BACKUP_KEEP_DAYS`  | `14`                                           | Days to keep archives                                  |
-| `CCA_BACKUP_DIR`        | `backups` (a Docker volume)                    | Where archives go: a volume name or a host folder      |
+| Variable                | Default                                        | Meaning                                                      |
+| ----------------------- | ---------------------------------------------- | ------------------------------------------------------------ |
+| `CCA_IMAGE`             | `ghcr.io/josueportillo/cortex-coverage-server` | Image name                                                   |
+| `CCA_VERSION`           | `latest`                                       | Image tag: `latest` is the local build; releases are `X.Y.Z` |
+| `CCA_PULL_POLICY`       | `missing`                                      | `missing` builds when the image is not there; `always`       |
+| `CCA_BIND`              | `127.0.0.1`                                    | Host address the app is published on                         |
+| `CCA_HTTP_PORT`         | `8080`                                         | Host port the app is published on                            |
+| `CCA_LOG_LEVEL`         | `info`                                         | App log level                                                |
+| `CCA_DOMAIN`            | `localhost`                                    | Public name for the `https` profile                          |
+| `CCA_POSTGRES_DB`       | `cortex_coverage`                              | Database name                                                |
+| `CCA_POSTGRES_USER`     | `cortex_coverage`                              | Database user                                                |
+| `CCA_POSTGRES_PASSWORD` | (empty)                                        | Required with the `postgres` profile                         |
+| `CCA_BACKUP_AT`         | `02:00`                                        | Nightly backup time, `HH:MM`                                 |
+| `CCA_TZ`                | `UTC`                                          | Time zone for `CCA_BACKUP_AT`                                |
+| `CCA_BACKUP_KEEP_DAYS`  | `14`                                           | Days to keep archives                                        |
+| `CCA_BACKUP_DIR`        | `backups` (a Docker volume)                    | Where archives go: a volume name or a host folder            |
 
 ## Hardening in place
 
