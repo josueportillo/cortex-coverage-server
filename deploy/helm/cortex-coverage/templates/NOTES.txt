@@ -1,0 +1,20 @@
+Cortex Coverage Assessment {{ .Chart.AppVersion }} is installed as {{ include "cca.fullname" . }} in {{ .Release.Namespace }}.
+
+{{- if .Values.ingress.enabled }}
+Open:
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}/
+{{- end }}
+{{- else }}
+No ingress is enabled. To try it from this machine:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "cca.fullname" . }} 8080:{{ .Values.service.port }}
+  then open http://127.0.0.1:8080/
+{{- end }}
+
+Check it:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+{{- if not .Values.database.existingSecret }}
+
+No database Secret is set (database.existingSecret). That is fine until M1; after that the
+server needs PostgreSQL to keep reports and settings across pods.
+{{- end }}

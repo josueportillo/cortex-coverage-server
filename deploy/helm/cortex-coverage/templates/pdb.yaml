@@ -1,0 +1,13 @@
+{{- if and .Values.podDisruptionBudget.enabled (include "cca.multiReplica" .) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "cca.fullname" . }}
+  labels:
+    {{- include "cca.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "cca.selectorLabels" . | nindent 6 }}
+{{- end }}
