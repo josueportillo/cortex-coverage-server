@@ -20,11 +20,11 @@ jobs:
       id-token: write # keyless cosign signing on release tags
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v3
 
       - name: Build for the smoke test (amd64, loaded locally)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
@@ -81,7 +81,7 @@ jobs:
       - name: Build and push (amd64 + arm64)
         if: startsWith(github.ref, 'refs/tags/v')
         id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64

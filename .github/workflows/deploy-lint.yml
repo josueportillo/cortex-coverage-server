@@ -97,7 +97,7 @@ jobs:
           path: /tmp/out/
           if-no-files-found: ignore
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         if: hashFiles('deploy/terraform/**/*.tf') != ''
       - name: Terraform fmt and validate
         if: hashFiles('deploy/terraform/**/*.tf') != ''
