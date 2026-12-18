@@ -13,16 +13,16 @@ Features are built first in the local app (`cortex-reports`, which runs on one c
 
 ## Contents
 
-| | Chapter | What it covers |
-|---|---|---|
-| 1 | [How an assessment works](01-how-it-works.md) | The six-stage pipeline, how verdicts are decided, guardrails, test-set accuracy, live Cortex docs |
-| 2 | [AI models](02-models.md) | Which models you can use, effort, and how the server calls the providers |
-| 3 | [Setup, sign-in and settings](03-getting-started.md) | First-run setup, signing in, the admin Settings page, people and roles, and the deployment options |
-| 4 | [Running an assessment](04-running-an-assessment.md) | Report home, the new-assessment form, column mapping and row filter, live progress |
-| 5 | [Reading the results](05-reading-results.md) | The results dashboard, full / partial / none verdicts, correlation rules, BIOCs and TIM tasks |
-| 6 | [XQL validation](06-xql-validation.md) | Checking drafted XQL against the Cortex docs, and mapping fields from a raw log sample |
-| 7 | [Reports and sharing](07-reports-and-sharing.md) | CSV and JSON, Markdown and Word reports, infographic, expanded report in English or Spanish, interactive presentation |
-| 8 | [Good to know](08-good-to-know.md) | Limits to keep in mind when reading a report |
+|     | Chapter                                              | What it covers                                                                                                        |
+| --- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 1   | [How an assessment works](01-how-it-works.md)        | The six-stage pipeline, how verdicts are decided, guardrails, test-set accuracy, live Cortex docs                     |
+| 2   | [AI models](02-models.md)                            | Which models you can use, effort, and how the server calls the providers                                              |
+| 3   | [Setup, sign-in and settings](03-getting-started.md) | First-run setup, signing in, the admin Settings page, people and roles, and the deployment options                    |
+| 4   | [Running an assessment](04-running-an-assessment.md) | Report home, the new-assessment form, column mapping and row filter, live progress                                    |
+| 5   | [Reading the results](05-reading-results.md)         | The results dashboard, full / partial / none verdicts, correlation rules, BIOCs and TIM tasks                         |
+| 6   | [XQL validation](06-xql-validation.md)               | Checking drafted XQL against the Cortex docs, and mapping fields from a raw log sample                                |
+| 7   | [Reports and sharing](07-reports-and-sharing.md)     | CSV and JSON, Markdown and Word reports, infographic, expanded report in English or Spanish, interactive presentation |
+| 8   | [Good to know](08-good-to-know.md)                   | Limits to keep in mind when reading a report                                                                          |
 
 ## About the screenshots
 

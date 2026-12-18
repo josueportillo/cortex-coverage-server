@@ -57,7 +57,6 @@ The server calls the public MCP server itself, with a 6-hour cache shared by eve
 Long list pages come back truncated at 20,000 characters, so the index scan alone is not complete; the search before
 accepting "none" and the citation check cover that gap.
 
-
 ---
 
 [Contents](README.md) · [AI models →](02-models.md)

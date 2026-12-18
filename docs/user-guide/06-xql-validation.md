@@ -1,6 +1,6 @@
 # XQL validation
 
-Every drafted query has a *Validate XQL syntax* button. It runs only when you click it, with the model you pick, and
+Every drafted query has a _Validate XQL syntax_ button. It runs only when you click it, with the model you pick, and
 checks the query against the Cortex documentation.
 
 ## Start a validation
@@ -25,12 +25,11 @@ checks the query against the Cortex documentation.
 1. **Status.** Valid, valid with warnings, or invalid, with the date and the sample used.
 2. **Issues.** Each with its severity, the fix and a link to the docs page it relies on.
 3. **Field mapping from a raw log sample.** Add a sample of the data source (a file or pasted lines; JSON, JSON lines, CSV, CEF / LEEF or syslog; first 40 KB) and re-run: each field in the query is mapped to the sample's field names and value formats.
-4. **Report updated, with Undo.** The draft XQL in the report is replaced by the corrected query. The original is kept and *Undo update* restores it.
+4. **Report updated, with Undo.** The draft XQL in the report is replaced by the corrected query. The original is kept and _Undo update_ restores it.
 5. **Corrected XQL.** Ready to copy into XSIAM.
 
 The sample is sent to the chosen model. The last result is saved with the report and shown next to the draft with a
 status badge, and the Markdown and Word reports show the corrected query first.
-
 
 ---
 

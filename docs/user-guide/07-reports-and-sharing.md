@@ -3,21 +3,21 @@
 Every report and export is built from the saved results. Only the Spanish titles of the expanded report call a model.
 Exported reports do not name the AI model or effort used.
 
-| Button | You get |
-|---|---|
-| Export CSV, Export JSON | Every verdict, alert, gap, suggestion and XQL, one row or object per use case |
-| Markdown report | The full report as one `.md` document |
-| Word report | The same full report as a structured `.docx` |
-| Infographic report | A one-page summary as HTML, PDF, PowerPoint or Google Slides |
-| Expanded report | The infographic with every gap, in English or Spanish |
-| Interactive presentation | A 16:9 slideshow with 3D charts and drill-downs, for live demos |
+| Button                   | You get                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| Export CSV, Export JSON  | Every verdict, alert, gap, suggestion and XQL, one row or object per use case |
+| Markdown report          | The full report as one `.md` document                                         |
+| Word report              | The same full report as a structured `.docx`                                  |
+| Infographic report       | A one-page summary as HTML, PDF, PowerPoint or Google Slides                  |
+| Expanded report          | The infographic with every gap, in English or Spanish                         |
+| Interactive presentation | A 16:9 slideshow with 3D charts and drill-downs, for live demos               |
 
 ## Markdown report
 
 ![The Markdown report window](images/markdown-report.png)
 
 1. **Download or copy.** A `.md` file, or the text on the clipboard.
-2. **A copy kept up to date.** The server also stores an up-to-date copy with the report every time it is saved, including each XQL validation and *Undo update*.
+2. **A copy kept up to date.** The server also stores an up-to-date copy with the report every time it is saved, including each XQL validation and _Undo update_.
 3. **Everything in one document.** Summary, highlights, MITRE tactics, alerts used, data sources and the gap closure plan, a use case index, then every use case in full.
 
 Plain text that opens in any editor, diffs in git, and can be handed to another model or pasted into a wiki.
@@ -60,7 +60,7 @@ Export it four ways:
 
 1. **HTML**, a single file. 2. **PDF**. 3. **PowerPoint**. 4. **Google Slides**, uploaded to your Drive and converted.
 
-PDF export from the server arrives in a later release: until then *Download PDF* asks you to use the print window and choose "Save as PDF". Google Slides uses the OAuth client ID an admin set in Settings, with this server's HTTPS address as the allowed origin.
+PDF export from the server arrives in a later release: until then _Download PDF_ asks you to use the print window and choose "Save as PDF". Google Slides uses the OAuth client ID an admin set in Settings, with this server's HTTPS address as the allowed origin.
 
 ## Expanded report, in English or Spanish
 
@@ -100,7 +100,6 @@ Every suggestion carries a plain-language "How it closes the gap" line for custo
 4. **Gap, then "Why the candidates didn't match".** The detail behind the recommendation.
 
 The infographic's gap closure plan uses the same wording, so saved assessments get it without re-running.
-
 
 ---
 

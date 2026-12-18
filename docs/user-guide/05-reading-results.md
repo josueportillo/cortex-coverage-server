@@ -10,7 +10,7 @@ One report per assessment: verdict counts, filters, search and every way to shar
 2. **Export CSV, JSON, Markdown or Word.** Data exports, or the full report as a document. See [Reports and sharing](07-reports-and-sharing.md).
 3. **Infographic, expanded report, interactive presentation.** Built from the saved results.
 4. **Verdict counts.** Click a count to filter; the bar shows the proportions.
-5. **Filter and search.** By verdict, or across use cases, alerts and reasoning. Failed rules get *Retry failed* with a model and effort choice.
+5. **Filter and search.** By verdict, or across use cases, alerts and reasoning. Failed rules get _Retry failed_ with a model and effort choice.
 6. **Per-rule rows.** Verdict, confidence, cited alerts with their required data, and reasoning. Click a row to expand it.
 
 ## A fully covered rule
@@ -72,7 +72,6 @@ is QRadar rule TI-01: firewall traffic to IPs in a reference set fed from OTX an
 The model picks the kind that closes the larger part of the gap.
 
 ![Correlation rule, BIOC, XTI / TIM task](images/three-kinds.png)
-
 
 ---
 

@@ -8,13 +8,13 @@ providers by itself: a failed rule is marked as an error and you can retry it wi
 1. **Model.** Only models whose provider has a working key appear, plus local models and model IDs an admin added in Settings.
 2. **Effort.** Mapped to each vendor's own reasoning setting. Local models run with the settings of their own server, so the effort list says so.
 
-| Provider | Models offered | Key |
-|---|---|---|
-| Anthropic | Claude Sonnet 5.5 (default when an Anthropic key exists), Opus 5.5, Haiku 5.5 | Entered at setup or in Settings, or `ANTHROPIC_API_KEY` |
-| OpenAI | GPT-6.2 Sol, GPT-6.3 Astra, GPT-6 Luna | Setup or Settings, or `OPENAI_API_KEY` |
-| Google Gemini | Gemini 4 Neon, Carbon, Hydrogen | Setup or Settings, or `GEMINI_API_KEY` |
-| DeepSeek | DeepSeek Flash, DeepSeek V4 Pro | Setup or Settings, or `DEEPSEEK_API_KEY` |
-| Local models | Any model behind an OpenAI-compatible API (Ollama, LM Studio, vLLM, llama.cpp, LocalAI) | Optional, per model |
+| Provider      | Models offered                                                                          | Key                                                     |
+| ------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Anthropic     | Claude Sonnet 5.5 (default when an Anthropic key exists), Opus 5.5, Haiku 5.5           | Entered at setup or in Settings, or `ANTHROPIC_API_KEY` |
+| OpenAI        | GPT-6.2 Sol, GPT-6.3 Astra, GPT-6 Luna                                                  | Setup or Settings, or `OPENAI_API_KEY`                  |
+| Google Gemini | Gemini 4 Neon, Carbon, Hydrogen                                                         | Setup or Settings, or `GEMINI_API_KEY`                  |
+| DeepSeek      | DeepSeek Flash, DeepSeek V4 Pro                                                         | Setup or Settings, or `DEEPSEEK_API_KEY`                |
+| Local models  | Any model behind an OpenAI-compatible API (Ollama, LM Studio, vLLM, llama.cpp, LocalAI) | Optional, per model                                     |
 
 The catalog lives in `server/src/catalog.ts`; an admin can offer any other model ID of a configured provider from
 Settings. Small local models are much weaker at this task: expect more errors and wrong verdicts, and give the model
@@ -36,7 +36,6 @@ a large context window (adjudication prompts run to about 30,000 characters).
   to a gateway; behind a corporate proxy set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1`.
 - **Local models** are called by the server too, so their address must work from the server (in Docker Compose, a model
   on the Docker host is `http://host.docker.internal:11434/v1` for Ollama).
-
 
 ---
 

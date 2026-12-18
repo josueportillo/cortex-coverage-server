@@ -11,7 +11,6 @@
 - **Model choice matters.** Accuracy was measured with Claude Sonnet (86%) and Opus (84%) on the 57-case test set.
   Other models, and especially small local models, can be much less accurate.
 
-
 ---
 
 [← Reports and sharing](07-reports-and-sharing.md) · [Contents](README.md)
