@@ -207,3 +207,6 @@ code {
   padding: 4px 12px 10px;
   margin: 10px 0;
 }
+.hidden {
+  display: none !important;
+}

@@ -201,7 +201,7 @@
     box.className = 'ccaAccount';
     box.innerHTML =
       '<span class="ccaWho"></span>' +
-      (BOOT.user.role === 'admin' ? '<a class="tbtn" href="/admin">Admin</a>' : '') +
+      (BOOT.user.role === 'admin' ? '<a class="tbtn" href="/admin">Settings</a>' : '') +
       '<button class="tbtn" type="button">Sign out</button>';
     box.querySelector('.ccaWho').textContent = BOOT.user.name || BOOT.user.email;
     box.querySelector('.ccaWho').title = BOOT.user.email + (BOOT.user.role === 'admin' ? ' (admin)' : '');
@@ -218,7 +218,9 @@
       '.ccaAccount{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:13px}' +
       '.ccaAccount .ccaWho{opacity:.85;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.ccaAccount a.tbtn{text-decoration:none;color:inherit}' +
-      '.ccaAccount + .tbtn{margin-left:0}';
+      '.ccaAccount + .tbtn{margin-left:0}' +
+      // Local models are managed on the Settings page here, so the app's own cog is not needed.
+      '#settingsBtn{display:none!important}';
     document.head.appendChild(style);
     const theme = document.getElementById('themeBtn');
     top.insertBefore(box, theme || null);

@@ -49,7 +49,7 @@ const jsonForScript = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c')
 
 export function modelSelect(models: CatalogModel[], def: string | undefined): string {
   if (!models.length)
-    return '<select id="model"><option value="" disabled selected>No model is set up yet: an admin adds a provider key in Settings or a local model with the cog</option></select>';
+    return '<select id="model"><option value="" disabled selected>No model is set up yet: an admin adds a provider key in Settings or a local model in Settings</option></select>';
   const groups = new Map<string, CatalogModel[]>();
   for (const m of models) groups.set(m.provider, [...(groups.get(m.provider) ?? []), m]);
   const html = [...groups]

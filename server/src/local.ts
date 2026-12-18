@@ -3,8 +3,8 @@ import { ProviderError } from './providers.js';
 import type { Secrets } from './secrets.js';
 
 /** Local models: models people run themselves behind any OpenAI-compatible API (Ollama, LM Studio,
- *  vLLM, llama.cpp server, LocalAI...). An admin adds them at first-run setup or later in the app's
- *  settings window (the cog in the top banner). The page picks them by id ("local:<slug>"), next to
+ *  vLLM, llama.cpp server, LocalAI...). An admin adds them at first-run setup or later on the
+ *  Settings page (/admin). The page picks them by id ("local:<slug>"), next to
  *  the provider models; the server never switches to one by itself.
  *  The list lives in settings; an optional API key per model is stored encrypted like provider keys. */
 export interface LocalModel {

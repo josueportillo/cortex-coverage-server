@@ -154,7 +154,7 @@ export class Models {
     if (!list.length)
       throw new ProviderError(
         'not_configured',
-        'No model is set up yet. An admin can add a provider key in Settings, or a local model with the cog in the top banner.',
+        'No model is set up yet. An admin can add a provider key or a local model in Settings.',
       );
     if (!name) return (await this.defaultModel(list))!;
     const m = list.find((x) => x.id === name || x.aliases?.includes(name));

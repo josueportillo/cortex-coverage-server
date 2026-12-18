@@ -12,8 +12,8 @@ upstream commit they came from, for example `(upstream c333175)`.
 ### Added
 
 - Local models: any number of models behind an OpenAI-compatible API (Ollama, LM Studio, vLLM,
-  llama.cpp server, LocalAI...), added at first-run setup or later by an admin in the settings
-  window behind the cog in the app's top banner, and offered in the model picker next to the
+  llama.cpp server, LocalAI...), added at first-run setup or later by an admin in a new
+  Local models section of the Settings page, and offered in the model picker next to the
   provider models. A local model alone is enough to finish setup. The server checks the endpoint's
   `/models` (adding a missing `/v1`), keeps an optional API key per model encrypted, runs calls with
   each model's own concurrency, asks again without JSON mode when a server refuses it, and drops
@@ -81,5 +81,4 @@ upstream commit they came from, for example `(upstream c333175)`.
 
 ### Changed
 
-- The account menu's link to the admin page is now called Admin, next to the new settings cog.
 - Reports no longer show the AI model name (upstream e2642ac).

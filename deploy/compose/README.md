@@ -119,7 +119,7 @@ To run a published release instead of building, set `CCA_VERSION` to its version
 
 Models you run yourself behind an OpenAI-compatible API (Ollama, LM Studio, vLLM, llama.cpp
 server, LocalAI...) are added at first-run setup (`/setup`, _Local models_) or later by an admin
-with the cog in the app's top banner. Each one shows up in the model list next to the provider
+in Settings (_Local models_). Each one shows up in the model list next to the provider
 models. A local model alone is enough to finish setup.
 
 The app container makes the calls, so `localhost` in the address means the container itself. For a
