@@ -97,7 +97,10 @@ export function buildApp(config: Config, overrides: ServiceOverrides = {}): Fast
     instance.get('/readyz', async (_req, reply) => {
       try {
         await svc.db.get('SELECT 1 AS ok');
-        return { ok: true, checks: { database: svc.db.kind, masterKey: svc.secrets.source } };
+        return {
+          ok: true,
+          checks: { database: svc.db.kind, masterKey: svc.secrets.source, pdf: svc.pdf.available },
+        };
       } catch (e) {
         return reply.code(503).send({ ok: false, error: (e as Error).message });
       }

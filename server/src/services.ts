@@ -5,6 +5,7 @@ import { openDb, type Db } from './db.js';
 import { Docs } from './docs.js';
 import { Jobs } from './jobs.js';
 import { Models, Settings } from './models.js';
+import { PdfMaker } from './pdf.js';
 import type { ProviderAdapter } from './providers.js';
 import { Secrets, newId } from './secrets.js';
 
@@ -18,6 +19,7 @@ export interface Services {
   limiter: LoginLimiter;
   jobs: Jobs;
   docs: Docs;
+  pdf: PdfMaker;
   audit(userId: string | null, action: string, detail?: unknown): Promise<void>;
   close(): Promise<void>;
 }
@@ -25,6 +27,8 @@ export interface Services {
 export interface ServiceOverrides {
   /** Tests replace the vendor SDK calls. */
   adapters?: Record<ProviderId, ProviderAdapter>;
+  /** Tests choose the browser (or none) for PDF export. */
+  pdf?: PdfMaker;
 }
 
 export async function createServices(
@@ -59,6 +63,7 @@ export async function createServices(
       limiter: new LoginLimiter(),
       jobs,
       docs,
+      pdf: overrides.pdf ?? new PdfMaker(log),
       async audit(userId, action, detail) {
         await db
           .run('INSERT INTO audit (id, at, user_id, action, detail) VALUES (?, ?, ?, ?, ?)', [

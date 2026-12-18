@@ -60,27 +60,28 @@ npm test
 
 ## Configuration
 
-| Variable              | Default                                                 | Meaning                                                                       |
-| --------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `CCA_HOST`            | `0.0.0.0`                                               | Address to listen on                                                          |
-| `CCA_PORT`            | `8080`                                                  | Port to listen on                                                             |
-| `CCA_LOG_LEVEL`       | `info`                                                  | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`                |
-| `CCA_DATA_DIR`        | `/data`                                                 | SQLite database and generated master key                                      |
-| `CCA_DATABASE_URL`    | (SQLite)                                                | `postgres://user:pass@host:5432/db` to use PostgreSQL                         |
-| `CCA_MASTER_KEY`      | (generated file)                                        | 32 bytes, base64 or hex (`openssl rand -base64 32`). Required with PostgreSQL |
-| `CCA_PUBLIC_URL`      |                                                         | The address people open, e.g. `https://coverage.example.com`                  |
-| `CCA_SETUP_CODE`      | (random, in the log)                                    | Fixed setup code for automated installs                                       |
-| `CCA_TRUST_PROXY`     | `loopback,linklocal,uniquelocal`                        | Proxies whose `X-Forwarded-*` headers are trusted                             |
-| `ANTHROPIC_API_KEY`   |                                                         | Provider keys. A key set here wins over one entered in the app                |
-| `OPENAI_API_KEY`      |                                                         |                                                                               |
-| `GEMINI_API_KEY`      |                                                         |                                                                               |
-| `DEEPSEEK_API_KEY`    |                                                         |                                                                               |
-| `CCA_*_BASE_URL`      |                                                         | `CCA_ANTHROPIC_BASE_URL` and so on: send a provider's calls to a gateway      |
-| `CCA_CONCURRENCY`     | `4`                                                     | Model calls at once, per provider, per instance                               |
-| `CCA_MODEL_TIMEOUT_S` | `900`                                                   | Longest one model call may take                                               |
-| `CCA_DOCS_MCP_URL`    | `https://cortex-docs.paloaltonetworks.com/~gitbook/mcp` | Cortex documentation MCP server                                               |
-| `CCA_WEB_DIR`         | `web/`                                                  | Folder with the browser app                                                   |
-| `CCA_PUBLIC_DIR`      | `server/public/`                                        | Folder with the shim, sign-in and settings pages                              |
+| Variable              | Default                                                 | Meaning                                                                           |
+| --------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `CCA_HOST`            | `0.0.0.0`                                               | Address to listen on                                                              |
+| `CCA_PORT`            | `8080`                                                  | Port to listen on                                                                 |
+| `CCA_LOG_LEVEL`       | `info`                                                  | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`                    |
+| `CCA_DATA_DIR`        | `/data`                                                 | SQLite database and generated master key                                          |
+| `CCA_DATABASE_URL`    | (SQLite)                                                | `postgres://user:pass@host:5432/db` to use PostgreSQL                             |
+| `CCA_MASTER_KEY`      | (generated file)                                        | 32 bytes, base64 or hex (`openssl rand -base64 32`). Required with PostgreSQL     |
+| `CCA_PUBLIC_URL`      |                                                         | The address people open, e.g. `https://coverage.example.com`                      |
+| `CCA_SETUP_CODE`      | (random, in the log)                                    | Fixed setup code for automated installs                                           |
+| `CCA_TRUST_PROXY`     | `loopback,linklocal,uniquelocal`                        | Proxies whose `X-Forwarded-*` headers are trusted                                 |
+| `ANTHROPIC_API_KEY`   |                                                         | Provider keys. A key set here wins over one entered in the app                    |
+| `OPENAI_API_KEY`      |                                                         |                                                                                   |
+| `GEMINI_API_KEY`      |                                                         |                                                                                   |
+| `DEEPSEEK_API_KEY`    |                                                         |                                                                                   |
+| `CCA_*_BASE_URL`      |                                                         | `CCA_ANTHROPIC_BASE_URL` and so on: send a provider's calls to a gateway          |
+| `CCA_CONCURRENCY`     | `4`                                                     | Model calls at once, per provider, per instance                                   |
+| `CCA_MODEL_TIMEOUT_S` | `900`                                                   | Longest one model call may take                                                   |
+| `CCA_DOCS_MCP_URL`    | `https://cortex-docs.paloaltonetworks.com/~gitbook/mcp` | Cortex documentation MCP server                                                   |
+| `CCA_BROWSER`         | (image: `/usr/bin/chromium`)                            | Chromium, Chrome or Edge for PDF export; unset, the usual install paths are tried |
+| `CCA_WEB_DIR`         | `web/`                                                  | Folder with the browser app                                                       |
+| `CCA_PUBLIC_DIR`      | `server/public/`                                        | Folder with the shim, sign-in and settings pages                                  |
 
 Behind a corporate proxy, set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1` so the provider and docs
 calls use it.

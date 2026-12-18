@@ -13,6 +13,7 @@ import { PROVIDER_IDS, type Config, type ProviderId } from './config.js';
 import { DOCS_TOOLS, DocsError } from './docs.js';
 import type { LocalModelInput } from './local.js';
 import type { CustomModel } from './models.js';
+import { PDF_STATUS, PdfError } from './pdf.js';
 import { ProviderError } from './providers.js';
 import type { Services } from './services.js';
 
@@ -357,14 +358,19 @@ export function registerApi(app: FastifyInstance, config: Config, svc: Services)
     return { ok: true, path: `${file} (stored on the server)` };
   });
 
-  app.post('/api/pdf', async (_req, reply) =>
-    fail(
-      reply,
-      501,
-      'not_implemented',
-      'PDF export on the server arrives in the next release. Use Print and choose "Save as PDF" for now.',
-    ),
-  );
+  /** The infographic and expanded reports as a PDF file, printed by headless Chromium. */
+  app.post('/api/pdf', async (req, reply) => {
+    const { html } = (req.body ?? {}) as { html?: unknown };
+    if (typeof html !== 'string' || !html.trim())
+      return fail(reply, 400, 'invalid_argument', 'html is required');
+    try {
+      const pdf = await svc.pdf.render(html);
+      return reply.header('content-type', 'application/pdf').header('cache-control', 'no-store').send(pdf);
+    } catch (e) {
+      if (!(e instanceof PdfError)) throw e;
+      return fail(reply, PDF_STATUS[e.code], e.code, e.message);
+    }
+  });
 
   /* ---------- settings the page reads (same shape as local mode) ---------- */
 

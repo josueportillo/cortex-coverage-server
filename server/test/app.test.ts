@@ -500,6 +500,20 @@ describe.each(backends)('server on %s', (_kind, databaseUrl) => {
     expect((await call('POST', '/api/admin/settings', { defaultModel: 'gpt-6.2-sol' })).statusCode).toBe(400);
   });
 
+  it('exports a report as a PDF file', async () => {
+    expect((await call('POST', '/api/pdf', { html: '<p>x</p>' }, '')).statusCode).toBe(401);
+    expect((await call('POST', '/api/pdf', { html: ' ' })).statusCode).toBe(400);
+    const res = await call('POST', '/api/pdf', { html: '<h1>Coverage</h1>' });
+    if ((await app.inject('/readyz')).json().checks.pdf) {
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-type']).toBe('application/pdf');
+      expect(res.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    } else {
+      expect(res.statusCode).toBe(501);
+      expect(res.json().error.code).toBe('no_browser');
+    }
+  }, 60_000);
+
   it('refuses to start with a different master key', async () => {
     if (databaseUrl) return; // one SQLite file is enough to show it
     const other = buildApp(

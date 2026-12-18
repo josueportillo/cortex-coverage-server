@@ -1,8 +1,10 @@
 name: image
 
+# Pull requests are off on this repo, so every pushed branch gets the build and smoke test.
 on:
   pull_request:
   push:
+    branches: ['**']
     tags: ['v*.*.*']
 
 permissions:
@@ -35,7 +37,10 @@ jobs:
 
       - name: Smoke test
         run: |
-          docker run -d --name ccs -p 8080:8080 -e CCA_SETUP_CODE=SMOKE-TEST -e CCA_LOG_LEVEL=warn cortex-coverage-server:ci
+          # With the limits Compose applies, so PDF export is tested the way it runs there.
+          docker run -d --name ccs -p 8080:8080 -e CCA_SETUP_CODE=SMOKE-TEST -e CCA_LOG_LEVEL=warn -v ccs-data:/data \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            cortex-coverage-server:ci
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8080/readyz && break; sleep 1; done
           echo
           # Before setup, the app sends people to /setup.
@@ -43,6 +48,9 @@ jobs:
           curl -fs http://127.0.0.1:8080/api/setup/status | grep -q '"needed":true'
           # Database, master key and migrations work as the image's user, in /data.
           docker exec ccs sh -c 'ls -l /data && test -s /data/cortex-coverage.db && test -s /data/master.key'
+          # PDF export: Chromium is there and prints, as the image's user.
+          curl -fs http://127.0.0.1:8080/readyz | grep -q '"pdf":true'
+          docker exec ccs node --input-type=module -e "const m = await import('/app/server/dist/pdf.js'); const p = new m.PdfMaker({ info: console.log, warn: console.error }); const b = await p.render('<h1>PDF smoke test</h1>'); if (b.subarray(0, 5).toString() !== '%PDF-') process.exit(1);"
           docker logs ccs
           docker rm -f ccs
 

@@ -11,6 +11,13 @@ upstream commit they came from, for example `(upstream c333175)`.
 
 ### Added
 
+- PDF export on the server: _Download PDF_ on the infographic and expanded reports now downloads
+  a real PDF file, printed by a headless Chromium on the server, instead of opening the print
+  window. The container image ships Debian's Chromium and fonts; elsewhere the server uses
+  `CCA_BROWSER` or the Chrome, Chromium or Edge it finds. Each export runs in a fresh browser with
+  JavaScript off and every network and file request refused, two at a time per server.
+  `/readyz` reports whether PDF export is available.
+
 - Local models: any number of models behind an OpenAI-compatible API (Ollama, LM Studio, vLLM,
   llama.cpp server, LocalAI...), added at first-run setup or later by an admin in a new
   Local models section of the Settings page, and offered in the model picker next to the

@@ -60,7 +60,7 @@ Export it four ways:
 
 1. **HTML**, a single file. 2. **PDF**. 3. **PowerPoint**. 4. **Google Slides**, uploaded to your Drive and converted.
 
-PDF export from the server arrives in a later release: until then _Download PDF_ asks you to use the print window and choose "Save as PDF". Google Slides uses the OAuth client ID an admin set in Settings, with this server's HTTPS address as the allowed origin.
+_Download PDF_ makes the PDF on the server (with the Chromium in the container image) and downloads it, A4 with the report's colors. If the server has no browser, the button says so and offers the print window instead. Google Slides uses the OAuth client ID an admin set in Settings, with this server's HTTPS address as the allowed origin.
 
 ## Expanded report, in English or Spanish
 

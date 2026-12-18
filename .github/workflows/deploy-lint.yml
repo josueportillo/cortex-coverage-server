@@ -5,8 +5,7 @@ on:
   pull_request:
     paths: ['deploy/**', '.github/workflows/deploy-lint.yml']
   push:
-    branches: [main]
-    paths: ['deploy/**']
+    paths: ['deploy/**', 'Dockerfile', '.github/workflows/deploy-lint.yml']
 
 permissions:
   contents: read
@@ -46,6 +45,9 @@ jobs:
           # The app is on PostgreSQL and waits for its first setup, also through Caddy.
           curl -fsS http://127.0.0.1:8080/readyz | grep -q '"database":"postgres"'
           curl -fsS http://127.0.0.1:8080/api/setup/status | grep -q '"needed":true'
+          # PDF export works inside the Compose app container (read-only, no capabilities).
+          curl -fsS http://127.0.0.1:8080/readyz | grep -q '"pdf":true'
+          docker compose exec -T app node --input-type=module -e "const m = await import('/app/server/dist/pdf.js'); const p = new m.PdfMaker({ info: console.log, warn: console.error }); const b = await p.render('<h1>PDF smoke test</h1>'); if (b.subarray(0, 5).toString() !== '%PDF-') process.exit(1);"
           curl -fsSk --resolve localhost:443:127.0.0.1 https://localhost/healthz
           test "$(curl -sk --resolve localhost:443:127.0.0.1 -o /dev/null -w '%{redirect_url}' https://localhost/)" = https://localhost/setup
           # A SQLite file and a plain file in /data, so the backup has both kinds to copy.

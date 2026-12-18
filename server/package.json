@@ -20,7 +20,8 @@
     "@node-rs/argon2": "^2.2.2",
     "fastify": "^5.12.9",
     "openai": "^7.77.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "puppeteer-core": "^26.3.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

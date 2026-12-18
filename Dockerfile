@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# The server and the browser app. M2 adds Chromium for PDF export.
+# The server, the browser app, and Chromium for PDF export.
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /src
@@ -15,11 +15,16 @@ ENV NODE_ENV=production \
     CCA_PORT=8080 \
     CCA_WEB_DIR=/app/web \
     CCA_PUBLIC_DIR=/app/server/public \
-    CCA_DATA_DIR=/data
+    CCA_DATA_DIR=/data \
+    CCA_BROWSER=/usr/bin/chromium
 WORKDIR /app
 # Security updates for the OS, and no npm or corepack at runtime (the server never needs them;
 # the copies bundled with the base image carry most of its scanner findings).
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
+# Chromium prints reports to PDF (server/src/pdf.ts); the fonts cover the report's Roboto/Arial
+# stack and accented text.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+ && apt-get install -y --no-install-recommends chromium fonts-roboto-unhinted fonts-liberation fonts-dejavu-core \
+ && rm -rf /var/lib/apt/lists/* \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
            /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY --from=build /src/node_modules ./node_modules

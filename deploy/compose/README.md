@@ -179,3 +179,8 @@ server in another Compose service is reached by its service name, for example `h
 The app runs as a non-root user on a read-only root filesystem with every Linux capability
 dropped and `no-new-privileges`; Caddy keeps only `NET_BIND_SERVICE`. PostgreSQL is not
 published on the host. Logs rotate at 10 MB, three files per service.
+
+PDF export runs Chromium inside the app container, under the same limits. Chromium's own sandbox
+needs privileges the container does not grant, so it runs without it; instead each export gets a
+fresh browser with JavaScript off and every network and file request refused. Exports write only
+to `/tmp` (a tmpfs), so the read-only root filesystem stays as it is.
