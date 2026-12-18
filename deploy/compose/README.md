@@ -25,9 +25,44 @@ docker compose up -d --build    # builds the image from this checkout
 docker compose ps               # app should be "healthy"
 ```
 
-Open http://127.0.0.1:8080 and finish **Setup** with the code from `docker compose logs app`
-(or the `CCA_SETUP_CODE` you set). To reach it from other machines, either set `CCA_BIND=0.0.0.0`
-(plain HTTP) or use the `https` profile.
+To reach it from other machines, either set `CCA_BIND=0.0.0.0` (plain HTTP) or use the `https`
+profile.
+
+### First start: the setup code
+
+The first time you open the app (http://127.0.0.1:8080), it sends you to **Set up this server**,
+which asks for a setup code. The code proves you run the server, so nobody else who reaches the
+page can make themselves admin first. The app prints it in its log:
+
+```sh
+docker compose logs app | grep -i "first start"            # Linux, macOS
+docker compose logs app | findstr /i "first start"         # Windows (PowerShell or cmd)
+```
+
+The line looks like this:
+
+```
+First start: open http://<this server>:8080/setup and enter the setup code ABC123-DEF456-789ABC
+```
+
+On the setup page, enter:
+
+1. The setup code (not case-sensitive).
+2. Your name, email and a password of at least 12 characters. This is the first admin account.
+3. The API key of at least one provider: Anthropic, OpenAI, Google Gemini or DeepSeek. Each key is
+   checked with the provider before it is saved, and stored encrypted. Keys set in `.env`
+   (`ANTHROPIC_API_KEY` and so on) show as set already.
+
+After setup the code stops working and the app opens. Admins add people, change keys and pick
+the default model under **Settings** in the app's header.
+
+- **A new code at every start.** Until setup is done, each start of the app prints a new code,
+  and any of them works.
+- **Your own code.** To skip the log, set `CCA_SETUP_CODE` in `.env` and run
+  `docker compose up -d`. Treat it like a password.
+- **Forgot the admin password?** Another admin can set a new one under **Settings**. If you are
+  the only admin, ask for help in the repository's issues: there is no reset from the command
+  line yet.
 
 ### HTTPS
 
@@ -45,7 +80,10 @@ Keep `CCA_BIND=127.0.0.1` so the app is only reachable through Caddy.
 ### PostgreSQL
 
 ```sh
-# in .env: CCA_POSTGRES_PASSWORD=$(openssl rand -base64 32)
+# in .env:
+#   CCA_POSTGRES_PASSWORD=   output of: openssl rand -hex 24
+#   CCA_DATABASE_URL=...     uncomment the line in .env.example
+#   CCA_MASTER_KEY=          output of: openssl rand -base64 32 (keep a copy apart from the backups)
 docker compose --profile postgres up -d
 ```
 
