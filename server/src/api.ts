@@ -42,10 +42,18 @@ export function sessionCookie(config: Config, req: FastifyRequest) {
 }
 
 /** The address the page was opened at, as the browser sees it. */
-function ownOrigins(config: Config, req: FastifyRequest): string[] {
-  const list = [`${req.protocol}://${req.host}`];
-  if (config.publicUrl) list.push(config.publicUrl);
-  return list;
+/** A write is same-site when its Origin names this server: the host the request was sent to,
+ *  or CCA_PUBLIC_URL. Only the host is compared, because behind a proxy that is not trusted for
+ *  X-Forwarded-Proto (Cloud Run, Container Apps) the server sees http while the browser says https. */
+function sameSite(config: Config, req: FastifyRequest, origin: string): boolean {
+  if (config.publicUrl && origin === config.publicUrl) return true;
+  try {
+    // Through URL on both sides, so default ports compare equal (http://h:80 and Host: h:80).
+    const o = new URL(origin);
+    return o.host === new URL(`${o.protocol}//${req.host}`).host;
+  } catch {
+    return false;
+  }
 }
 
 export function registerApi(app: FastifyInstance, config: Config, svc: Services) {
@@ -57,7 +65,7 @@ export function registerApi(app: FastifyInstance, config: Config, svc: Services)
     reply.header('cache-control', 'no-store');
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       const origin = req.headers.origin;
-      if (origin && !ownOrigins(config, req).includes(origin))
+      if (origin && !sameSite(config, req, origin))
         return fail(reply, 403, 'bad_origin', 'This request came from another site.');
       // Only JSON: a form on another site cannot send it without the browser asking first (CORS).
       if (req.method === 'POST' && !String(req.headers['content-type'] ?? '').startsWith('application/json'))

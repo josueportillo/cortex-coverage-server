@@ -1,0 +1,16 @@
+# HTTPS in front of the app (the https profile). Caddy gets and renews a certificate for
+# CCA_DOMAIN on its own; with CCA_DOMAIN=localhost it issues one from its own local CA instead.
+# To be told about certificate problems, add a global block at the top: { email you@example.com }
+
+{$CCA_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	reverse_proxy app:8080 {
+		health_uri /healthz
+	}
+}

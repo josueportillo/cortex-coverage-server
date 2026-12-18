@@ -62,6 +62,9 @@ from the log, create the first admin account, and add the API key of at least on
 pass keys as variables, as above). Admins add people, change keys and pick the default model under
 **Settings** in the app's header.
 
+Or with Docker Compose, with HTTPS, PostgreSQL and nightly backups as options: see
+[deploy/compose](deploy/compose/README.md).
+
 For development:
 
 ```sh
