@@ -19,7 +19,47 @@ jobs:
 
       - name: Compose config
         if: hashFiles('deploy/compose/compose.yaml') != ''
-        run: docker compose -f deploy/compose/compose.yaml config --quiet
+        run: |
+          docker compose -f deploy/compose/compose.yaml config --quiet
+          docker compose -f deploy/compose/compose.yaml --profile https --profile postgres config --quiet
+
+      - name: Backup script (shellcheck)
+        if: hashFiles('deploy/compose/backup/backup.sh') != ''
+        run: shellcheck deploy/compose/backup/backup.sh
+
+      - name: Caddyfile
+        if: hashFiles('deploy/compose/Caddyfile') != ''
+        run: |
+          docker run --rm -e CCA_DOMAIN=localhost \
+            -v "$PWD/deploy/compose/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+      - name: Compose smoke test (all profiles, then one backup)
+        if: hashFiles('deploy/compose/compose.yaml') != ''
+        working-directory: deploy/compose
+        run: |
+          cp .env.example .env
+          sed -i "s/^CCA_POSTGRES_PASSWORD=.*/CCA_POSTGRES_PASSWORD=ci$RANDOM$RANDOM/" .env
+          sed -i "s|^# CCA_DATABASE_URL=|CCA_DATABASE_URL=|; s|^CCA_MASTER_KEY=.*|CCA_MASTER_KEY=$(openssl rand -base64 32)|" .env
+          docker compose --profile https --profile postgres up -d --build --wait --wait-timeout 180
+          curl -fsS http://127.0.0.1:8080/healthz
+          # The app is on PostgreSQL and waits for its first setup, also through Caddy.
+          curl -fsS http://127.0.0.1:8080/readyz | grep -q '"database":"postgres"'
+          curl -fsS http://127.0.0.1:8080/api/setup/status | grep -q '"needed":true'
+          curl -fsSk --resolve localhost:443:127.0.0.1 https://localhost/healthz
+          test "$(curl -sk --resolve localhost:443:127.0.0.1 -o /dev/null -w '%{redirect_url}' https://localhost/)" = https://localhost/setup
+          # A SQLite file and a plain file in /data, so the backup has both kinds to copy.
+          docker compose exec -T backup sh -c 'sqlite3 /data/ci.db "create table t(x); insert into t values (42);" && echo hi > /data/note.txt'
+          docker compose run --rm backup once
+          docker compose run --rm --entrypoint sh backup -c '
+            set -e; f=$(ls /backups/cortex-coverage-*.tar.gz | head -1); mkdir /tmp/r; tar -xzf "$f" -C /tmp/r
+            ls -R /tmp/r; test -s /tmp/r/postgres.dump; test "$(cat /tmp/r/data/note.txt)" = hi
+            test "$(sqlite3 /tmp/r/data/ci.db "select x from t")" = 42'
+
+      - name: Compose logs
+        if: failure() && hashFiles('deploy/compose/compose.yaml') != ''
+        working-directory: deploy/compose
+        run: docker compose --profile https --profile postgres logs --no-color
 
       - uses: azure/setup-helm@v4
         if: hashFiles('deploy/helm/**/Chart.yaml') != ''
@@ -28,16 +68,41 @@ jobs:
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
           for chart in deploy/helm/*/; do
-            helm lint "$chart"
+            helm lint --strict "$chart"
             helm template ci "$chart" | ./kubeconform -strict -summary -
+            # Every optional part switched on at once.
+            helm template ci "$chart" --set ingress.enabled=true --set autoscaling.enabled=true \
+              --set database.existingSecret=db --set masterKey.existingSecret=mk \
+              --set 'ingress.tls[0].secretName=tls' --set 'ingress.tls[0].hosts[0]=cortex-coverage.example.com' |
+              ./kubeconform -strict -summary -
+            helm template ci "$chart" --set persistence.enabled=true | ./kubeconform -strict -summary -
           done
+
+      - name: Plain manifests match the chart
+        if: hashFiles('deploy/k8s/kustomization.yaml') != ''
+        run: |
+          helm template cortex-coverage deploy/helm/cortex-coverage -n cortex-coverage --skip-tests > /tmp/rendered.yaml
+          if ! diff -u deploy/k8s/cortex-coverage.yaml /tmp/rendered.yaml; then
+            echo "::error::deploy/k8s/cortex-coverage.yaml is stale. Regenerate it (see deploy/k8s/README.md), or take the rendered-manifests artifact."
+            mkdir -p /tmp/out && cp /tmp/rendered.yaml /tmp/out/cortex-coverage.yaml
+            exit 1
+          fi
+          kubectl kustomize deploy/k8s | ./kubeconform -strict -summary -
+
+      - name: Upload the rendered manifests
+        if: failure() && hashFiles('deploy/k8s/kustomization.yaml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-manifests
+          path: /tmp/out/
+          if-no-files-found: ignore
 
       - uses: hashicorp/setup-terraform@v3
         if: hashFiles('deploy/terraform/**/*.tf') != ''
       - name: Terraform fmt and validate
         if: hashFiles('deploy/terraform/**/*.tf') != ''
         run: |
-          terraform fmt -check -recursive deploy/terraform
+          terraform fmt -check -diff -recursive deploy/terraform
           for dir in deploy/terraform/examples/*/; do
             terraform -chdir="$dir" init -backend=false -input=false
             terraform -chdir="$dir" validate
@@ -46,3 +111,51 @@ jobs:
       - name: Nothing to lint yet
         if: hashFiles('deploy/compose/compose.yaml', 'deploy/helm/**/Chart.yaml', 'deploy/terraform/**/*.tf') == ''
         run: echo "::notice::deploy/ has no Compose, Helm or Terraform files yet (they arrive in M2 to M4)."
+
+  # Installs the chart and the plain manifests into a throwaway kind cluster with the image
+  # built from this commit, and runs helm test.
+  kind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: cca
+          config: .github/kind-calico.yaml
+      - name: Calico, for NetworkPolicy
+        run: |
+          kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.29.3/manifests/calico.yaml
+          kubectl -n kube-system rollout status ds/calico-node --timeout=5m
+          kubectl -n kube-system rollout status deploy/calico-kube-controllers --timeout=5m
+          kubectl wait --for=condition=Ready nodes --all --timeout=3m
+      - name: Build the image and load it into kind
+        run: |
+          docker build -t ghcr.io/josueportillo/cortex-coverage-server:ci .
+          kind load docker-image ghcr.io/josueportillo/cortex-coverage-server:ci --name cca
+      - name: Helm install and test
+        run: |
+          kubectl create namespace cca-helm
+          kubectl label namespace cca-helm pod-security.kubernetes.io/enforce=restricted
+          helm install cca deploy/helm/cortex-coverage -n cca-helm --set image.tag=ci --wait --timeout 3m
+          helm test cca -n cca-helm --logs
+      - name: Plain manifests apply and roll out
+        run: |
+          mkdir -p /tmp/overlay
+          cp -r deploy/k8s /tmp/overlay/base
+          cat > /tmp/overlay/kustomization.yaml <<'EOF'
+          apiVersion: kustomize.config.k8s.io/v1beta1
+          kind: Kustomization
+          resources: [base]
+          images:
+            - name: ghcr.io/josueportillo/cortex-coverage-server
+              newTag: ci
+          EOF
+          kubectl apply -k /tmp/overlay
+          kubectl -n cortex-coverage rollout status deploy/cortex-coverage --timeout=3m
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl get all,netpol,pdb -A -o wide
+          kubectl -n cca-helm describe pods || true
+          kubectl -n cortex-coverage describe pods || true

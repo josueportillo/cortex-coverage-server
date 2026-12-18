@@ -208,7 +208,7 @@ function loadSheet(n){
   const used=[...Array(width).keys()].filter(c=>rows.slice(h).some(r=>String(r[c]??'').trim()));
   HEADER=used.map(c=>String(rows[h][c]||'').trim()||('Column '+XLSX.utils.encode_col(c)));
   ROWS=rows.slice(h+1).map(r=>used.map(c=>String(r[c]??'').trim())).filter(r=>r.some(Boolean));
-  autoMap();renderMap();
+  autoMap();resetRowFilter();renderMap();
   $('#fileName').textContent=FILE;
   $('#fileMeta').textContent=`${ROWS.length} rows · ${HEADER.length} columns${WB.SheetNames.length>1?' · sheet "'+n+'"':''}`;
 }
@@ -224,7 +224,7 @@ function autoMap(){
 function renderMap(){
   $('#mapBox').innerHTML=ROLES.map(r=>`<div class="field"><label for="m_${r.k}">${r.label}${r.req?'':' <small>(optional)</small>'}${MAP[r.k]!==undefined?'<span class="tag">auto</span>':''}</label><select id="m_${r.k}" data-k="${r.k}"><option value="">— none —</option>${HEADER.map((h,i)=>`<option value="${i}" ${MAP[r.k]===i?'selected':''}>${esc(h)}</option>`).join('')}</select></div>`).join('');
   document.querySelectorAll('#mapBox select').forEach(s=>s.addEventListener('change',()=>{const v=s.value;if(v==='')delete MAP[s.dataset.k];else{MAP[s.dataset.k]=+v;EXTRA.delete(+v);}s.previousElementSibling.querySelector('.tag')?.remove();renderExtra();renderPrev();}));
-  renderExtra();renderPrev();
+  renderExtra();renderRowFilter();renderPrev();
 }
 function renderExtra(){
   const mapped=new Set(Object.values(MAP));
@@ -234,9 +234,39 @@ function renderExtra(){
 }
 function renderPrev(){
   const cols=[...ROLES.filter(r=>MAP[r.k]!==undefined).map(r=>[r.label,MAP[r.k]]),...[...EXTRA].map(i=>[HEADER[i],i])];
-  $('#prevNote').textContent=`(first 5 of ${ROWS.length} rows, columns the analysis will read)`;
-  $('#prevTbl').innerHTML=`<thead><tr>${cols.map(c=>`<th>${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${ROWS.slice(0,5).map(r=>`<tr>${cols.map(c=>`<td title="${esc(r[c[1]])}">${esc(r[c[1]])}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  const FR=fRows();$('#prevNote').textContent=`(first 5 of ${FR.length} rows${ROWF.col!==null?` after the filter, out of ${ROWS.length}`:''}, columns the analysis will read)`;
+  $('#prevTbl').innerHTML=`<thead><tr>${cols.map(c=>`<th>${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${FR.slice(0,5).map(r=>`<tr>${cols.map(c=>`<td title="${esc(r[c[1]])}">${esc(r[c[1]])}</td>`).join('')}</tr>`).join('')}</tbody>`;
 }
+/* ---------------- optional row filter (e.g. only rules whose Status is Active) ---------------- */
+const ROWF={col:null,vals:new Set(),q:''};
+const BLANK='(blank)';
+const cellVal=(r,c)=>r[c]===''?BLANK:r[c];
+const rowPass=r=>ROWF.col===null||ROWF.vals.has(cellVal(r,ROWF.col));
+const fRows=()=>ROWF.col===null?ROWS:ROWS.filter(rowPass);
+function colValues(c){const m=new Map();ROWS.forEach(r=>{const v=cellVal(r,c);m.set(v,(m.get(v)||0)+1);});return [...m].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0])));}
+function resetRowFilter(){ROWF.col=null;ROWF.vals=new Set();ROWF.q='';}
+function renderRowFilter(){
+  const sel=`<div class="field" style="max-width:340px"><label for="rfCol">Filter by column <small>(optional)</small></label><select id="rfCol"><option value="">No filter: assess every row</option>${HEADER.map((h,i)=>`<option value="${i}" ${ROWF.col===i?'selected':''}>${esc(h)}</option>`).join('')}</select></div>`;
+  let body='';
+  if(ROWF.col!==null){
+    const vals=colValues(ROWF.col),many=vals.length>200,q=ROWF.q.toLowerCase();
+    const shown=vals.filter(([v])=>!q||String(v).toLowerCase().includes(q)).slice(0,300);
+    body=`<div class="row" style="margin:10px 0 8px"><span class="note">${vals.length} distinct values. Tick the ones to assess.</span><span class="spacer"></span>${vals.length>12?`<input type="search" id="rfQ" placeholder="Find a value" value="${esc(ROWF.q)}" style="width:220px;min-height:34px" aria-label="Find a value">`:''}<button class="btn sm" type="button" id="rfAll">Select all${q?' shown':''}</button><button class="btn sm" type="button" id="rfNone">Clear</button></div>
+<div class="chips" id="rfVals">${shown.map(([v,n])=>`<label class="chip ${ROWF.vals.has(v)?'on':''}"><input type="checkbox" data-v="${esc(v)}" ${ROWF.vals.has(v)?'checked':''}>${v===BLANK?'<i>(blank)</i>':esc(String(v).slice(0,80))} <small class="note">${n}</small></label>`).join('')||'<span class="note">No value matches.</span>'}</div>${many&&shown.length<vals.filter(([v])=>!q||String(v).toLowerCase().includes(q)).length?'<p class="note">Showing the first 300; use Find to narrow.</p>':''}`;
+  }
+  const n=fRows().length;
+  $('#rfBox').innerHTML=sel+body+`<p class="note" id="rfCount" style="margin:8px 0 0">${ROWF.col===null?`All ${ROWS.length} rows will be assessed.`:`<b>${n}</b> of ${ROWS.length} rows will be assessed${n?'':' (pick at least one value)'}.`}</p>`;
+  $('#rfCol').addEventListener('change',e=>{ROWF.col=e.target.value===''?null:+e.target.value;ROWF.vals=new Set();ROWF.q='';
+    if(ROWF.col!==null){const v=colValues(ROWF.col);const act=v.find(([x])=>/^(active|enabled?|activo|habilitad[oa]|on|yes|s[ií]|true|production|prod)$/i.test(String(x).trim()));if(act)ROWF.vals.add(act[0]);}
+    renderRowFilter();renderPrev();$('#mapErr').innerHTML='';});
+  $('#rfQ')?.addEventListener('input',e=>{ROWF.q=e.target.value;const pos=e.target.selectionStart;renderRowFilter();const i=$('#rfQ');i.focus();i.setSelectionRange(pos,pos);});
+  $('#rfAll')?.addEventListener('click',()=>{$('#mapErr').innerHTML='';const q=ROWF.q.toLowerCase();colValues(ROWF.col).forEach(([v])=>{if(!q||String(v).toLowerCase().includes(q))ROWF.vals.add(v);});renderRowFilter();renderPrev();});
+  $('#rfNone')?.addEventListener('click',()=>{ROWF.vals=new Set();renderRowFilter();renderPrev();});
+  $('#rfVals')?.addEventListener('change',e=>{const v=e.target.dataset.v;if(v===undefined)return;$('#mapErr').innerHTML='';e.target.checked?ROWF.vals.add(v):ROWF.vals.delete(v);e.target.parentElement.classList.toggle('on',e.target.checked);
+    const n=fRows().length;$('#rfCount').innerHTML=`<b>${n}</b> of ${ROWS.length} rows will be assessed${n?'':' (pick at least one value)'}.`;renderPrev();});
+}
+const rowFilterMeta=()=>ROWF.col===null?null:{column:HEADER[ROWF.col],values:[...ROWF.vals],kept:fRows().length,total:ROWS.length};
+
 const drop=$('#drop');
 ['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over');}));
 ['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over');}));
@@ -249,7 +279,7 @@ $('#contBtn').addEventListener('click',()=>{if(readDetails())go(2);});
 let UC=[], RUN=null, CUSTOMER='', META={customer:'',siem:'',name:'',description:''}, REPORT_ID=null;
 const siemLine=()=>META.siem?`These use cases were exported from ${META.siem}. Read their query syntax and field names as that product's (for example AQL for QRadar, SPL for Splunk, KQL for Sentinel).\n`:'';
 function buildUseCases(){
-  return ROWS.map((r,i)=>({id:i+1,name:r[MAP.name]||'',description:MAP.description!==undefined?r[MAP.description]:'',query:MAP.query!==undefined?r[MAP.query]:'',
+  return ROWS.map((r,i)=>[r,i]).filter(([r])=>rowPass(r)).map(([r,i])=>({id:i+1,name:r[MAP.name]||'',description:MAP.description!==undefined?r[MAP.description]:'',query:MAP.query!==undefined?r[MAP.query]:'',
     log_source:MAP.log_source!==undefined?r[MAP.log_source]:'',category:MAP.category!==undefined?r[MAP.category]:'',
     extra:[...EXTRA].map(c=>[HEADER[c],r[c]]).filter(x=>x[1])})).filter(u=>u.name||u.description);
 }
@@ -300,7 +330,7 @@ Be concrete:
 For not_assessable, suggestion is null. For full, suggestion is null.
 
 Return ONLY a JSON array, one object per use case, in the same order:
-{"id": number, "verdict": "full|partial|none|not_assessable", "confidence": "high|medium|low", "alerts": ["exact candidate names relied on"], "gap": "for partial: precisely what is not covered; else empty", "reasoning": "2-3 sentences comparing behavior, data source, scope and trigger", "prerequisites": "data sources / detection modules the customer must enable for the cited alerts, or empty", "suggestion": null | {"kind": "Correlation rule|BIOC|TIM task", "title": "...", "objective": "...", "dataset": "...", "indicator_types": ["only for TIM task"], "logic": ["step 1", "step 2", "..."], "xql": "...", "mitre": "...", "severity": "Low|Medium|High|Critical", "tuning": "..."}}
+{"id": number, "verdict": "full|partial|none|not_assessable", "confidence": "high|medium|low", "alerts": ["exact candidate names relied on"], "gap": "for partial: precisely what is not covered; else empty", "reasoning": "2-3 sentences comparing behavior, data source, scope and trigger", "prerequisites": "data sources / detection modules the customer must enable for the cited alerts, or empty", "suggestion": null | {"kind": "Correlation rule|BIOC|TIM task", "title": "...", "objective": "1-2 plain sentences for a customer audience: what it detects and how that closes the gap", "dataset": "...", "indicator_types": ["only for TIM task"], "logic": ["step 1", "step 2", "..."], "xql": "...", "mitre": "...", "severity": "Low|Medium|High|Critical", "tuning": "..."}}
 
 ${items.map(({u,intent,cands})=>`=== USE CASE id ${u.id}
 ${ucText(u)}
@@ -408,15 +438,17 @@ function setResult(u,r,cands){
 async function save(){
   $('#saveMsg').innerHTML='<p class="note"><span class="spin"></span> Saving report…</p>';
   const r=await Reports.save({id:REPORT_ID,meta:META,file:FILE,when:RUN.when,kb:RUN.kb,uc:UC,res:RUN.res});
+  syncMarkdown(); // keeps the .md copy of the report in step (validation results, corrected XQL)
   $('#saveMsg').innerHTML=r.where==='db'?`<p class="note">${typeof claude!=='undefined'&&claude.local?'Saved on this computer (local mode).':'Saved to the shared report list.'}</p>`:r.where==='local'?`<div class="warnbox">Saved in this browser only. ${esc(r.why||'')}</div>`:`<div class="errbox">This report could not be saved (${esc(r.why||'unknown error')}). Export it before leaving the page.</div>`;
 }
 
 $('#startBtn').addEventListener('click',async()=>{
   if(MAP.name===undefined&&MAP.description===undefined){$('#mapErr').innerHTML='<div class="errbox">Pick at least the column with the use case name or description.</div>';return;}
   if(!KB.length){$('#mapErr').innerHTML='<div class="errbox">The alert catalog is not loaded yet.</div>';return;}
+  if(ROWF.col!==null&&!fRows().length){$('#mapErr').innerHTML=`<div class="errbox">The filter on "${esc(HEADER[ROWF.col])}" keeps no rows. Tick at least one value, or choose No filter.</div>`;return;}
   $('#mapErr').innerHTML='';
   if(!readDetails()){go(1);return;}
-  CUSTOMER=META.customer;REPORT_ID=Reports.newId();UC=buildUseCases();
+  CUSTOMER=META.customer;REPORT_ID=Reports.newId();META.rowFilter=rowFilterMeta();UC=buildUseCases();
   RUN={abort:new AbortController(),res:Object.fromEntries(UC.map(u=>[u.id,{verdict:'pending'}])),when:new Date().toISOString()};
   $('#aCount').textContent=UC.length;$('#aErr').innerHTML='';$('#aBar').style.width='0';go(3);
   await runAssessment(UC);
@@ -434,7 +466,7 @@ function showResults(){
   $('#rTitle').textContent=META.name||((META.customer?META.customer+': ':'')+'coverage report');
   $('#rSumm').innerHTML=[META.customer&&`<b>${esc(META.customer)}</b>`,META.siem&&`<span class="siemTag">${esc(META.siem)}</span>`,...usedModels().map(([m,e])=>`<span class="siemTag">${esc(runLabel(m,e))}</span>`)].filter(Boolean).join('');
   $('#rDesc').textContent=META.description||'';$('#rDesc').classList.toggle('hidden',!META.description);
-  const k=RUN.kb||{alerts:KB.length};$('#rMeta').textContent=`${UC.length} use cases from ${FILE} · ${k.alerts.toLocaleString()} Cortex analytics alerts${k.docs?` (checked against live docs${k.added?`, ${k.added} new`:''})`:' (bundled snapshot, not checked against live docs)'} · ${new Date(RUN.when).toLocaleString()}`;
+  const k=RUN.kb||{alerts:KB.length};const rf=META.rowFilter;$('#rMeta').textContent=`${UC.length} use cases from ${FILE}${rf?` (filtered: ${rf.column} = ${rf.values.join(', ')}; ${rf.kept} of ${rf.total} rows)`:''} · ${k.alerts.toLocaleString()} Cortex analytics alerts${k.docs?` (checked against live docs${k.added?`, ${k.added} new`:''})`:' (bundled snapshot, not checked against live docs)'} · ${new Date(RUN.when).toLocaleString()}`;
   renderStats();renderRes();
 }
 function usedModels(){const s=new Map();UC.forEach(u=>{const r=RUN.res[u.id];if(r?.model)s.set(r.model+'|'+(r.effort||''),[r.model,r.effort||'']);});if(!s.size&&META.model)s.set('m',[META.model,META.effort||'']);return [...s.values()];}
@@ -527,7 +559,7 @@ $('#allBtn').addEventListener('click',()=>showHome());
 
 /* ---------------- export ---------------- */
 function csvCell(v){v=String(v??'');return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
-function rowsForExport(){return UC.map(u=>{const r=RUN.res[u.id],s=r.suggestion||{};return {customer:META.customer,origin_siem:META.siem,model:r.model||META.model||'',effort:r.effort??META.effort??'',id:u.id,use_case:u.name,description:u.description,log_source:u.log_source,category:u.category,verdict:r.verdict,confidence:r.confidence||'',cortex_alerts:(r.alerts||[]).join(' | '),gap:r.gap||'',reasoning:r.reasoning||r.error||'',prerequisites:r.prerequisites||'',suggested_kind:s.kind||'',suggested_title:s.title||'',suggested_dataset:s.dataset||'',suggested_indicator_types:[].concat(s.indicator_types||[]).join(' | '),suggested_logic:(s.logic||[]).join(' / '),suggested_xql:s.xql||'',suggested_mitre:s.mitre||'',suggested_severity:s.severity||'',suggested_tuning:s.tuning||'',xql_validation:r.xqlCheck?r.xqlCheck.status:''};});}
+function rowsForExport(){return UC.map(u=>{const r=RUN.res[u.id],s=r.suggestion||{};return {customer:META.customer,origin_siem:META.siem,id:u.id,use_case:u.name,description:u.description,log_source:u.log_source,category:u.category,verdict:r.verdict,confidence:r.confidence||'',cortex_alerts:(r.alerts||[]).join(' | '),gap:r.gap||'',reasoning:r.reasoning||r.error||'',prerequisites:r.prerequisites||'',suggested_kind:s.kind||'',suggested_title:s.title||'',suggested_dataset:s.dataset||'',suggested_indicator_types:[].concat(s.indicator_types||[]).join(' | '),suggested_logic:(s.logic||[]).join(' / '),suggested_xql:s.xql||'',suggested_mitre:s.mitre||'',suggested_severity:s.severity||'',suggested_tuning:s.tuning||'',xql_validation:r.xqlCheck?r.xqlCheck.status:''};});}
 async function saveFile(name,data){
   const dl=await useCap('downloads',5000);
   if(!dl){$('#dlMsg').innerHTML='<div class="warnbox">Downloads are not available in this view.</div>';return;}
@@ -535,7 +567,7 @@ async function saveFile(name,data){
 }
 const base=()=>([META.customer||'assessment',META.name].filter(Boolean).join('_').replace(/[^\w-]+/g,'_')+'_cortex_coverage');
 $('#expCsv').addEventListener('click',()=>{const rows=rowsForExport();const keys=Object.keys(rows[0]||{});saveFile(base()+'.csv','﻿'+[keys.join(','),...rows.map(r=>keys.map(k=>csvCell(r[k])).join(','))].join('\n'));});
-$('#expJson').addEventListener('click',()=>saveFile(base()+'.json',JSON.stringify({customer:META.customer,origin_siem:META.siem,report_name:META.name,description:META.description,model:META.model||'',effort:META.effort||'',file:FILE,assessed:RUN.when,kb_alerts:(RUN.kb&&RUN.kb.alerts)||KB.length,results:rowsForExport()},null,1)));
+$('#expJson').addEventListener('click',()=>saveFile(base()+'.json',JSON.stringify({customer:META.customer,origin_siem:META.siem,report_name:META.name,row_filter:META.rowFilter||null,description:META.description,file:FILE,assessed:RUN.when,kb_alerts:(RUN.kb&&RUN.kb.alerts)||KB.length,results:rowsForExport()},null,1)));
 
 /* ---------------- report details ---------------- */
 const SIEMS=['Splunk Enterprise Security','Splunk Cloud','Microsoft Sentinel','IBM QRadar','Google Security Operations (Chronicle)','Elastic Security','OpenText ArcSight','Exabeam','LogRhythm','Securonix','Sumo Logic Cloud SIEM','Rapid7 InsightIDR','Fortinet FortiSIEM','Trellix ESM (McAfee)','RSA NetWitness','CrowdStrike Falcon Next-Gen SIEM (LogScale)','SentinelOne Singularity AI SIEM','Microsoft Defender XDR (advanced hunting)','Datadog Cloud SIEM','Devo','Graylog Security','Wazuh','Logpoint','Gurucul','Hunters','Panther','Anomali','Cisco Splunk-based SIEM (other)','Palo Alto Cortex XDR / XSIAM (migration)','Other'];
@@ -614,7 +646,7 @@ const Reports={
   entry(rep,nChunks){
     const c={full:0,partial:0,none:0,not_assessable:0,error:0};
     rep.uc.forEach(u=>{const v=rep.res[u.id]?.verdict;c[v in c?v:'error']++;});
-    return {customer:rep.meta.customer,customerKey:rep.meta.customer.toLowerCase(),siem:rep.meta.siem,name:rep.meta.name||'',description:rep.meta.description||'',model:rep.meta.model||'',effort:rep.meta.effort||'',
+    return {customer:rep.meta.customer,customerKey:rep.meta.customer.toLowerCase(),siem:rep.meta.siem,name:rep.meta.name||'',description:rep.meta.description||'',model:rep.meta.model||'',effort:rep.meta.effort||'',rowFilter:rep.meta.rowFilter||null,
       file:rep.file,when:rep.when,updated:new Date().toISOString(),total:rep.uc.length,counts:c,kb:rep.kb||null,chunks:nChunks,v:1};
   },
   async save(rep){
@@ -720,7 +752,7 @@ async function openReport(id,row){
   const btn=row?.querySelector('[data-open]');if(btn){btn.disabled=true;btn.innerHTML='<span class="spin"></span>';}
   try{
     const d=await Reports.load(r);
-    UC=d.uc;REPORT_ID=r.id;FILE=r.file||'';META={customer:r.customer||'',siem:r.siem||'',name:r.name||'',description:r.description||'',model:r.model||'',effort:r.effort||''};CUSTOMER=META.customer;
+    UC=d.uc;REPORT_ID=r.id;FILE=r.file||'';META={customer:r.customer||'',siem:r.siem||'',name:r.name||'',description:r.description||'',model:r.model||'',effort:r.effort||'',rowFilter:r.rowFilter||null};CUSTOMER=META.customer;
     RUN={abort:new AbortController(),res:d.res,when:r.when,kb:r.kb};FILTER='all';OPEN=new Set();$('#q').value='';
     document.querySelectorAll('.filters button[data-f]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.f==='all')));
     $('#saveMsg').innerHTML=r._local?'<div class="warnbox">This report is saved in this browser only.</div>':'';
@@ -928,9 +960,10 @@ async function runValidation(id,pick,logSample){
       s.xql=c.corrected_xql;c.applied=true;
       if(Array.isArray(out.fields_after)&&out.fields_after.length)s.fields_from_sample=out.fields_after;
     }
-    r.xqlCheck=c;save();renderRes();MODAL_ABORT=null;
+    r.xqlCheck=c;const saved=save();renderRes();MODAL_ABORT=null;
     $('#vClose').remove();
-    $('#vOut').innerHTML=validationHtml(c,s)+sampleHtml(id);bindValidationButtons(id);bindSample(id);
+    $('#vOut').innerHTML=validationHtml(c,s)+'<p class="note" id="vMd"></p>'+sampleHtml(id);bindValidationButtons(id);bindSample(id);
+    saved.then(()=>MD.sync).then(st=>{const el=$('#vMd');if(!el)return;el.innerHTML=st?.path?`Markdown report updated with the ${c.corrected_xql&&c.corrected_xql.trim()!==xql.trim()?'corrected':'validated'} XQL: <code>${esc(st.path)}</code>`:'The Markdown report (Markdown report button) now shows this result.';});
   }catch(e){
     if(sig.aborted)return;
     const k=Object.keys(state).find(k=>state[k].s==='run');if(k)step(k,'fail');
@@ -955,6 +988,43 @@ function bindValidationButtons(id){
   $('#vUndo')?.addEventListener('click',e=>{if(s.xql_original){s.xql=s.xql_original;delete s.xql_original;delete s.fields_from_sample;}c.applied=false;save();renderRes();e.target.closest('h4').nextElementSibling?.remove();e.target.replaceWith(Object.assign(document.createElement('span'),{className:'note',textContent:' Original draft restored.'}));});
 }
 function showValidation(id){const r=RUN.res[id],c=r?.xqlCheck;if(!c)return;openModal('XQL validation result',`<p class="lead" style="margin:0 0 6px">${esc(r.suggestion?.title||'')}</p>`+validationHtml(c,r.suggestion)+sampleHtml(id)+`<div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn sm" type="button" id="vAgain">Validate again without a sample</button></div>`);bindValidationButtons(id);bindSample(id);$('#vAgain').addEventListener('click',()=>validatePrompt(id));}
+
+/* ---------------- Markdown report ----------------
+   The whole report as one .md document (webapp/mdreport.js). In local mode a copy is written on this computer
+   every time the report is saved, which includes every XQL validation and its undo, so the file always shows
+   the latest corrected XQL. Elsewhere the download is built from the current results when it is clicked. */
+const MD={sync:Promise.resolve(null),last:null};
+function mdText(){return CCAMarkdown.build({uc:UC,res:RUN.res,kb:KB,meta:{...META,model:usedModels().map(([m,e])=>runLabel(m,e)).join(', ')},file:FILE,when:RUN.when,kbInfo:RUN.kb,fmtXql,runLabel,alertUrl:a=>CFG.docsBase+'alerts-by-name/'+slugOf(a),generatedAt:new Date().toISOString()});}
+function syncMarkdown(){
+  if(!IS_LOCAL()||!REPORT_ID||!RUN||!UC.length)return MD.sync;
+  const id=REPORT_ID;
+  MD.sync=MD.sync.catch(()=>null).then(async()=>{
+    try{const r=await fetch('/api/markdown',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,name:base(),md:mdText()})});
+      const j=await r.json();if(j.error)throw new Error(j.error.message);MD.last={id,path:j.path,at:new Date().toISOString()};return MD.last;}
+    catch(e){MD.last={id,error:e.message||String(e)};return MD.last;}
+  });
+  return MD.sync;
+}
+function openMarkdown(){
+  const md=mdText();
+  openModal('Markdown report',`<p class="note" style="margin:0 0 8px">The full report as a Markdown document, use case by use case: verdicts, reasoning, gaps, cited alerts and every suggested correlation rule, BIOC or TIM task with its XQL. Where an XQL validation corrected a draft, the corrected query is shown. Built from this report's saved results, no model calls.</p>
+<div class="row" style="margin-bottom:10px"><button class="btn sm primary" id="mdDl" type="button">Download .md</button><button class="btn sm" id="mdCopy" type="button">Copy</button><span class="note" id="mdMsg">${IS_LOCAL()?'<span class="spin"></span> Updating the copy on this computer…':''}</span></div>
+<pre class="mdview" id="mdView"></pre>`,true);
+  $('#mdView').textContent=md;
+  $('#mdDl').addEventListener('click',()=>saveFile(base()+'_report.md',new Blob([md],{type:'text/markdown'})));
+  $('#mdCopy').addEventListener('click',e=>navigator.clipboard.writeText(md).then(()=>{e.target.textContent='Copied';}).catch(()=>{e.target.textContent='Copy failed';}));
+  if(IS_LOCAL())syncMarkdown().then(st=>{const m=$('#mdMsg');if(!m)return;m.innerHTML=st?.path?`Kept up to date on this computer: <code>${esc(st.path)}</code>`:`The copy on this computer was not updated (${esc(st?.error||'unknown error')}).`;});
+}
+$('#mdBtn').addEventListener('click',openMarkdown);
+/* Word report: the same content as a structured .docx (webapp/docxreport.js), built from the current results
+   when clicked, so it also shows the latest corrected XQL */
+$('#docxBtn').addEventListener('click',async e=>{
+  const b=e.target;b.disabled=true;$('#dlMsg').innerHTML='<p class="note"><span class="spin"></span> Building the Word report…</p>';
+  try{const blob=await CCADocx.build({uc:UC,res:RUN.res,kb:KB,meta:{...META,model:usedModels().map(([m,e])=>runLabel(m,e)).join(', ')},file:FILE,when:RUN.when,kbInfo:RUN.kb,fmtXql,runLabel,alertUrl:a=>CFG.docsBase+'alerts-by-name/'+slugOf(a),generatedAt:new Date().toISOString()});
+    $('#dlMsg').innerHTML='';await saveFile(base()+'_report.docx',blob);}
+  catch(err){$('#dlMsg').innerHTML=`<div class="errbox">The Word report could not be built (${esc(err?.message||err)}).</div>`;}
+  finally{b.disabled=false;}
+});
 
 /* ---------------- infographic report ---------------- */
 function infoData(){return CCAInfographic.data({uc:UC,res:RUN.res,kb:KB,meta:{...META,model:usedModels().map(([m,e])=>runLabel(m,e)).join(', ')},file:FILE,when:RUN.when,kbInfo:RUN.kb});}
@@ -981,6 +1051,78 @@ function openInfographic(){
   if(IS_LOCAL())loadConf().then(c=>{if(c?.googleClientId)loadGis().catch(()=>{});});
 }
 $('#infoBtn').addEventListener('click',openInfographic);
+
+/* ---------------- expanded report: the infographic with every gap in the gap closure plan, English or Spanish ----------------
+   Spanish writes the fixed labels from infographic.js and asks the model (once) for Spanish titles of the suggested
+   content; they are saved on each suggestion as i18n.es {title, src} and used while the original title is unchanged. */
+const XLANG={en:'English',es:'Español (Spanish)'};
+function translatePrompt(list){
+  return `You translate a Cortex XSIAM detection coverage report for a Spanish-speaking customer. Write each title of suggested detection content below in clear, professional Spanish (neutral international Spanish, as used in Latin America and Spain), keeping it about as short as the original.
+Keep these as they are: product, feature and vendor names (Cortex XSIAM, XDR, XQL, BIOC, TIM, XTI, Threat Intel Management, Windows, Entra ID, AWS, Office 365 and so on), dataset and field names, MITRE ATT&CK IDs, protocol names and acronyms (IOC, IP, DNS, VPN, MFA, EDR).
+Return ONLY a JSON array, one object per title, in the same order: {"id": number, "es": "the Spanish title"}
+
+TITLES:
+${list.map(g=>JSON.stringify({id:g.id,kind:g.kind,title:g.title})).join('\n')}`;
+}
+async function translateGaps(d,lang,sig,progress){
+  const todo=(d.allGaps||[]).filter(g=>g.title&&!g.i18n?.[lang]);
+  if(!todo.length)return 0;
+  const sample=await useCap('sample',15000);if(!sample)throw new Error('This page could not reach the model.');
+  let n=0;
+  for(let i=0;i<todo.length;i+=40){
+    const b=todo.slice(i,i+40);progress(i,todo.length);
+    const out=await ask(sample,translatePrompt(b),sig);
+    if(!Array.isArray(out))throw new Error('The model did not return the Spanish titles.');
+    out.forEach(o=>{const g=b.find(x=>x.id===Number(o?.id)),sg=g&&RUN.res[g.id]?.suggestion,t=String(o?.[lang]||'').trim();
+      if(sg&&t){sg.i18n={...(sg.i18n||{}),[lang]:{title:t,src:sg.title||''}};n++;}});
+  }
+  await save();
+  return n;
+}
+function openExpanded(){
+  let lang='en',d=infoData(),page='',busy=false;
+  openModal('Expanded report',`<p class="note" style="margin:0 0 8px">The infographic report with every use case in the gap closure plan (${d.gapCount} with suggested content), not only the top 12. Built from this report's saved results. Spanish writes the report's labels in Spanish and asks the model once for Spanish titles of the suggested content; they are saved with this report.</p>
+<div class="row" style="margin-bottom:6px"><label class="field" style="min-width:200px"><label for="xLang">Language</label><select id="xLang">${Object.entries(XLANG).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label></div>
+<div class="row" style="margin-bottom:10px"><button class="btn sm" id="xHtml" type="button">Download HTML</button><button class="btn sm" id="xPdf" type="button">Download PDF</button><button class="btn sm" id="xPptx" type="button">Download PowerPoint</button><button class="btn sm primary" id="xGs" type="button">Open in Google Slides</button><span class="note" id="xMsg"></span></div><div id="igSetup"></div>
+<iframe class="preview" id="xFrame" title="Expanded report preview"></iframe>`,true);
+  const msg=h=>{$('#xMsg').innerHTML=h;};
+  const opt=()=>({expanded:true,lang});
+  const name=ext=>base()+'_expanded_report'+(lang==='en'?'':'_'+lang)+ext;
+  const setBusy=b=>{busy=b;['#xHtml','#xPdf','#xPptx','#xGs','#xLang'].forEach(s=>{const el=$(s);if(el)el.disabled=b;});};
+  const render=()=>{page=CCAInfographic.html(d,opt());$('#xFrame').srcdoc=page;};
+  async function spanish(){
+    const missing=(d.allGaps||[]).filter(g=>g.title&&!g.i18n?.[lang]).length;
+    if(!missing)return;
+    MODAL_ABORT=new AbortController();const sig=MODAL_ABORT.signal;
+    const who=modelLabel(runModel()||'')||'the model';
+    setBusy(true);
+    try{
+      await translateGaps(d,lang,sig,(i,n)=>msg(`<span class="spin"></span> Writing ${n} suggested-content titles in Spanish with ${esc(who)}${n>40?` (${i}/${n})`:''}…`));
+      if(sig.aborted)return;
+      d=infoData();render();msg('Spanish titles written and saved with this report.');
+    }catch(err){
+      if(sig.aborted)return;
+      msg(`The Spanish titles could not be written (${esc(err?.message||err?.code||err)}); the suggested-content titles stay in English. `);
+      const b=document.createElement('button');b.className='btn sm';b.type='button';b.textContent='Try again';b.onclick=()=>spanish();$('#xMsg').appendChild(b);
+    }finally{MODAL_ABORT=null;setBusy(false);}
+  }
+  render();
+  $('#xLang').addEventListener('change',e=>{lang=e.target.value;msg('');render();if(lang!=='en')spanish();});
+  $('#xHtml').addEventListener('click',()=>saveFile(name('.html'),new Blob([page],{type:'text/html'})));
+  $('#xPdf').addEventListener('click',async e=>{
+    if(!IS_LOCAL()){const w=$('#xFrame').contentWindow;w.focus();w.print();msg('Choose "Save as PDF" in the print window.');return;}
+    e.target.disabled=true;msg('<span class="spin"></span> Making the PDF…');
+    try{const r=await fetch('/api/pdf',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({html:page})});
+      if(!r.ok){let j=null;try{j=await r.json();}catch{}throw new Error(j?.error?.message||'HTTP '+r.status);}
+      await saveFile(name('.pdf'),await r.blob());msg('');}
+    catch(err){msg(`PDF failed: ${esc(err.message)}. You can also use the print window: `);const b=document.createElement('button');b.className='btn sm';b.textContent='Print';b.onclick=()=>{const w=$('#xFrame').contentWindow;w.focus();w.print();};$('#xMsg').appendChild(b);}
+    finally{e.target.disabled=busy;}
+  });
+  $('#xPptx').addEventListener('click',async e=>{e.target.disabled=true;msg('<span class="spin"></span> Building the deck…');try{await saveFile(name('.pptx'),await CCAInfographic.pptx(d,opt()));msg('');}catch(err){msg(esc(err.message));}finally{e.target.disabled=busy;}});
+  $('#xGs').addEventListener('click',()=>googleSlides(d,msg,{pptx:dd=>CCAInfographic.pptx(dd,opt()),title:`${d.customer||(lang==='es'?'Cliente':'Customer')} - ${d.name} - ${lang==='es'?'cobertura de Cortex XSIAM (ampliado)':'Cortex XSIAM coverage (expanded)'}`}));
+  if(IS_LOCAL())loadConf().then(c=>{if(c?.googleClientId)loadGis().catch(()=>{});});
+}
+$('#infoXBtn').addEventListener('click',openExpanded);
 let GIS=null;
 function loadGis(){if(!GIS)GIS=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=()=>res(window.google);sc.onerror=()=>{GIS=null;rej(new Error('Google sign-in could not load. Check the internet connection.'));};document.head.appendChild(sc);});return GIS;}
 function googleSetup(msg,then){
@@ -1014,6 +1156,37 @@ async function googleSlides(d,msg){
     error_callback:e=>msg(e?.type==='popup_closed'?'Google sign-in was closed.':'Google sign-in failed ('+esc(e?.message||e?.type||'error')+'). If it says the origin is not allowed, add http://localhost:'+location.port+' to the client ID\'s authorized JavaScript origins.')});
   client.requestAccessToken();
 }
+
+/* ---------------- interactive presentation (16:9 slideshow, three.js, drill-downs) ---------------- */
+function deckHtml(d){
+  const O=location.origin,json=JSON.stringify(d).replace(/</g,'\u003c');
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.customer||'Customer')} · Cortex XSIAM coverage</title>
+<link rel="stylesheet" href="${O}/deck/deck.css"><script type="importmap">{"imports":{"three":"${O}/vendor/three/three.module.js"}}</script></head>
+<body><div id="app"></div><script id="deck-data" type="application/json">${json}</script><script type="module" src="${O}/deck/deck.js"></script></body></html>`;
+}
+/* a standalone copy: deck code, styles and three.js inlined (three as data: URLs in the import map) so it opens offline */
+async function deckStandalone(d){
+  const get=async p=>{const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw new Error(p+' '+r.status);return r.text();};
+  const [css,js,mod,core]=await Promise.all(['deck/deck.css','deck/deck.js','vendor/three/three.module.js','vendor/three/three.core.js'].map(get));
+  const b64=s=>{const u=new TextEncoder().encode(s);let o='';for(let i=0;i<u.length;i+=0x8000)o+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return 'data:text/javascript;base64,'+btoa(o);};
+  const map={imports:{three:b64(mod.split("'./three.core.js'").join("'three-core'").split('"./three.core.js"').join('"three-core"')),'three-core':b64(core)}};
+  const json=JSON.stringify(d).replace(/</g,'\u003c'),safe=s=>s.replace(/<\/script/gi,'<\/script');
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.customer||'Customer')} · Cortex XSIAM coverage</title>
+<style>${css}</style><script type="importmap">${JSON.stringify(map)}</script></head>
+<body><div id="app"></div><script id="deck-data" type="application/json">${json}</script><script type="module">${safe(js)}</script></body></html>`;
+}
+let DECK_URL=null;
+function openPresentation(){
+  const d=infoData(),page=deckHtml(d);
+  openModal('Interactive presentation',`<p class="note" style="margin:0 0 8px">A slideshow for a live demo: click charts, cards and rows to drill down. Arrow keys move between slides, F toggles fullscreen. Built from this report's saved results, no model calls.</p>
+<div class="row" style="margin-bottom:10px"><button class="btn sm primary" id="dkPresent" type="button">Presentation mode</button><button class="btn sm" id="dkTab" type="button">Open in a new tab</button><button class="btn sm" id="dkHtml" type="button">Download as HTML</button><span class="note" id="dkMsg"></span></div>
+<iframe class="preview deck" id="dkFrame" title="Interactive presentation" allow="fullscreen" allowfullscreen></iframe>`,true);
+  const f=$('#dkFrame');f.srcdoc=page;
+  $('#dkPresent').addEventListener('click',()=>{const p=f.requestFullscreen?.();if(p&&p.then)p.then(()=>f.focus()).catch(()=>{$('#dkMsg').textContent='Fullscreen was blocked by the browser; use Open in a new tab, then F.';});});
+  $('#dkHtml').addEventListener('click',async()=>{const b=$('#dkHtml');b.disabled=true;$('#dkMsg').textContent='Building a standalone copy…';try{saveFile(base()+'_presentation.html',new Blob([await deckStandalone(d)],{type:'text/html'}));$('#dkMsg').textContent='Saved. The file opens offline in Edge or Chrome.';}catch(e){$('#dkMsg').textContent='Could not build the file: '+e.message;}finally{b.disabled=false;}});
+  $('#dkTab').addEventListener('click',()=>{if(DECK_URL)URL.revokeObjectURL(DECK_URL);DECK_URL=URL.createObjectURL(new Blob([page],{type:'text/html'}));const w=window.open(DECK_URL,'_blank');if(!w)$('#dkMsg').innerHTML=`Pop-up blocked. <a href="${DECK_URL}" target="_blank" rel="noopener">Open the presentation</a>`;});
+}
+$('#deckBtn').addEventListener('click',openPresentation);
 
 /* ---------------- start ---------------- */
 loadKB().then(()=>{

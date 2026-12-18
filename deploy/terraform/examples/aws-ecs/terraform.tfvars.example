@@ -1,0 +1,9 @@
+region = "us-east-1"
+image  = "ghcr.io/josueportillo/cortex-coverage-server:0.1.0"
+
+# While the GHCR package is private: a Secrets Manager secret holding
+# {"username":"<github user>","password":"<token with read:packages>"}
+# registry_credentials_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:ghcr-AbCdEf"
+
+# An ACM certificate for your domain. Without it the app is served over plain HTTP.
+# certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/..."
