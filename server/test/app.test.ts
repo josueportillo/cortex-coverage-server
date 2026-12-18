@@ -207,6 +207,31 @@ describe.each(backends)('server on %s', (_kind, databaseUrl) => {
       payload: '{"data":1}',
     });
     expect(same.statusCode).toBe(200);
+    // Behind a TLS proxy the server is not told about: the browser says https, the server sees http.
+    const proxied = await app.inject({
+      method: 'POST',
+      url: '/api/db/set?path=reports/x',
+      headers: {
+        cookie: admin,
+        origin: 'https://localhost:80',
+        host: 'localhost:80',
+        'content-type': 'application/json',
+      },
+      payload: '{"data":1}',
+    });
+    expect(proxied.statusCode).toBe(200);
+    const lookalike = await app.inject({
+      method: 'POST',
+      url: '/api/db/set?path=reports/x',
+      headers: {
+        cookie: admin,
+        origin: 'https://localhost:80.evil.example',
+        host: 'localhost:80',
+        'content-type': 'application/json',
+      },
+      payload: '{"data":1}',
+    });
+    expect(lookalike.statusCode).toBe(403);
     const form = await app.inject({
       method: 'POST',
       url: '/api/db/set?path=reports/x',
