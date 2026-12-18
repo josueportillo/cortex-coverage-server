@@ -15,7 +15,7 @@ the bundled catalog and says so in the top bar and on the report header.
 
 ## How a verdict is decided
 
-The model applies written coverage criteria (`eval/CRITERIA.md` in `cortex-reports`, embedded in the prompt): four
+The model applies written coverage criteria, embedded in the prompt: four
 dimensions compared for every candidate alert, and four possible verdicts.
 
 ![Four dimensions and four verdicts](images/verdict-criteria.png)

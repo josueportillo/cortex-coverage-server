@@ -9,8 +9,6 @@ analytics alerts that could catch it, using the live Cortex documentation as the
 
 ![Upload, map, assess, report](images/workflow.png)
 
-Features are built first in the local app (`cortex-reports`, which runs on one computer through Claude Code) and then ported here, so both editions share the same screens.
-
 ## Contents
 
 |     | Chapter                                              | What it covers                                                                                                        |

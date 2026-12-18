@@ -6,46 +6,7 @@ the model provider you choose (Anthropic, OpenAI, Google Gemini or DeepSeek) wit
 entered once at first start, and deploys with Docker, Docker Compose, Kubernetes or Terraform
 on AWS, Azure and GCP.
 
-> **Status: M1 (server core).** Setup, sign-in, the four providers, report storage on SQLite or
-> PostgreSQL and the Cortex docs lookups work. PDF export from the server arrives in M2 (the
-> browser's Print to PDF works meanwhile). See the
-> [plan](https://claude.ai/artifact/J2p6Wkdr3TztkhhyxX6fTQ) for the milestones.
-
-## How it relates to `cortex-reports`
-
-Features are built and tried first in the local app,
-[`josueportillo/cortex-reports`](https://github.com/josueportillo/cortex-reports), which runs on
-one computer through Claude Code. This repo reuses that app's browser code unchanged and
-replaces the server behind it.
-
-| Folder                         | Holds                                                                                              |
-| ------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `web/`                         | Byte-for-byte copy of `cortex-reports/webapp`. Never edit it here: change it upstream, then sync.  |
-| `server/`                      | TypeScript server (Fastify): the `/api` contract, providers, accounts, storage.                    |
-| `server/public/server-shim.js` | Served in place of `web/local-claude.js`, so the page talks to this server instead of Claude Code. |
-| `scripts/sync-upstream.mjs`    | Copies `webapp/` from `cortex-reports` and drafts changelog lines.                                 |
-| `deploy/`                      | Compose, Helm chart, Kubernetes manifests and Terraform.                                           |
-| `UPSTREAM`                     | The `cortex-reports` commit `web/` was last synced from.                                           |
-| `CHANGELOG.md`                 | Every release; ported features name their upstream commit.                                         |
-
-### Porting a feature from the local app
-
-1. Merge the feature in `cortex-reports`.
-2. Sync on a branch here:
-
-   ```sh
-   git switch -c port/<feature>
-   node scripts/sync-upstream.mjs --source ../cortex-reports --ref main --check   # what changed
-   node scripts/sync-upstream.mjs --source ../cortex-reports --ref main           # copy + draft changelog
-   ```
-
-3. Commits marked `[server work needed]` changed `local/server.mjs` or `docs/API.md`
-   upstream: implement the same endpoint change in `server/`.
-4. Sort the drafted lines under `## [Unreleased]` into Added / Changed / Fixed.
-5. Open a pull request titled `Port: <feature>`. After merge, tag a release.
-
-Commits whose message contains `local-only` are skipped, for features that only make sense on
-the local Claude Code app.
+See the [user guide](docs/user-guide/README.md) for a screen-by-screen tour of the app.
 
 ## Run it
 
