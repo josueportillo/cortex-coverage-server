@@ -42,11 +42,23 @@
 
         <h2 style="margin-top: 22px">AI providers</h2>
         <p class="note">
-          Add the API key of at least one provider. Each key is checked with the provider before it is saved,
-          then stored encrypted. Calls are billed to that provider account. You can change these later in
-          Settings.
+          Add the API key of at least one provider, or a local model below. Each key is checked with the
+          provider before it is saved, then stored encrypted. Calls are billed to that provider account. You
+          can change these later in Settings.
         </p>
         <div id="keys"></div>
+
+        <h2 style="margin-top: 22px">Local models <small>(optional)</small></h2>
+        <p class="note">
+          Models you run yourself behind an OpenAI-compatible API: Ollama, LM Studio, vLLM, llama.cpp server,
+          LocalAI and others. The server calls them, so the address must work from the server: in Docker
+          Compose, a model on the Docker host is <code>http://host.docker.internal:11434/v1</code>
+          (Ollama). They show up in the model list next to the providers above. A local model is enough on its
+          own if you add no provider key. You can add or remove them later with the cog in the app's top
+          banner.
+        </p>
+        <div id="locals"></div>
+        <button class="btn" id="addLocal" type="button">+ Add a local model</button>
 
         <details>
           <summary>Optional: Google Slides export</summary>
@@ -86,6 +98,25 @@
           )
           .join('');
       });
+      let localN = 0;
+      $('#addLocal').addEventListener('click', () => {
+        const n = ++localN;
+        const row = document.createElement('div');
+        row.className = 'localRow';
+        row.innerHTML = `
+          <div class="row">
+            <div><label for="lu${n}">Server address</label><input id="lu${n}" data-f="baseUrl" placeholder="http://host.docker.internal:11434/v1" autocomplete="off" /></div>
+            <div><label for="lm${n}">Model</label><input id="lm${n}" data-f="model" placeholder="llama3.3:70b (the name its server knows it by)" autocomplete="off" /></div>
+          </div>
+          <div class="row">
+            <div><label for="ln${n}">Name in the model list</label><input id="ln${n}" data-f="name" placeholder="Llama 3.3 70B (local)" autocomplete="off" /></div>
+            <div><label for="lk${n}">API key (optional)</label><input id="lk${n}" data-f="apiKey" type="password" placeholder="most local servers need none" autocomplete="off" /></div>
+          </div>
+          <button class="btn" type="button" data-rm>Remove</button>`;
+        row.querySelector('[data-rm]').addEventListener('click', () => row.remove());
+        $('#locals').appendChild(row);
+        row.querySelector('input').focus();
+      });
       $('#f').addEventListener('submit', (e) => {
         e.preventDefault();
         if ($('#pw').value !== $('#pw2').value) return say($('#msg'), 'The two passwords differ.', 'err');
@@ -94,17 +125,26 @@
           const el = $('#k_' + p.id);
           if (el && el.value.trim()) keys[p.id] = el.value.trim();
         }
+        const localModels = [...document.querySelectorAll('.localRow')]
+          .map((row) => ({
+            name: row.querySelector('[data-f=name]').value.trim(),
+            baseUrl: row.querySelector('[data-f=baseUrl]').value.trim(),
+            model: row.querySelector('[data-f=model]').value.trim(),
+            apiKey: row.querySelector('[data-f=apiKey]').value.trim(),
+          }))
+          .filter((m) => m.baseUrl || m.model);
         busy(
           $('#go'),
           $('#msg'),
           async () => {
-            say($('#msg'), 'Checking the keys with each provider…');
+            say($('#msg'), 'Checking the keys with each provider and each local model server…');
             await api('setup', {
               code: $('#code').value,
               name: $('#name').value,
               email: $('#email').value,
               password: $('#pw').value,
               keys,
+              localModels,
               googleClientId: $('#gid').value,
             });
             location.href = '/';

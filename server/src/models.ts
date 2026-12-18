@@ -3,6 +3,7 @@ import type { Config, ProviderId } from './config.js';
 import { PROVIDER_IDS } from './config.js';
 import type { Db } from './db.js';
 import { ADAPTERS, ProviderError, toProviderError, type ProviderAdapter } from './providers.js';
+import { LocalModels, hostOf } from './local.js';
 import type { Secrets } from './secrets.js';
 
 export class Settings {
@@ -39,13 +40,16 @@ const LIST_TTL = 3600_000;
 /** Which providers have a key, and which models those keys can use. */
 export class Models {
   private listed = new Map<ProviderId, { ids: Set<string> | null; at: number }>();
+  readonly local: LocalModels;
 
   constructor(
     private config: Config,
     private secrets: Secrets,
     private settings: Settings,
     readonly adapters: Record<ProviderId, ProviderAdapter> = ADAPTERS,
-  ) {}
+  ) {
+    this.local = new LocalModels(settings, secrets);
+  }
 
   async key(provider: ProviderId): Promise<string | null> {
     return this.config.envKeys[provider] ?? (await this.secrets.get(`provider:${provider}`));
@@ -112,7 +116,8 @@ export class Models {
     return this.settings.get<CustomModel[]>('customModels', []);
   }
 
-  /** The models people can pick: catalog models the keys can use, then models an admin added. */
+  /** The models people can pick: catalog models the keys can use, models an admin added, then
+   *  local models (OpenAI-compatible servers). */
   async available(): Promise<CatalogModel[]> {
     const custom = await this.customModels();
     const out: CatalogModel[] = [];
@@ -126,6 +131,14 @@ export class Models {
         out.push({ id: c.id, provider, label: c.label || c.id, hint: 'added by an admin', custom: true });
       }
     }
+    for (const m of await this.local.list())
+      out.push({
+        id: m.id,
+        provider: 'local',
+        label: m.name,
+        hint: `${m.model} on ${hostOf(m.baseUrl)}`,
+        custom: true,
+      });
     return out;
   }
 
@@ -141,7 +154,7 @@ export class Models {
     if (!list.length)
       throw new ProviderError(
         'not_configured',
-        'No model provider is set up yet. An admin can add a key in Settings.',
+        'No model is set up yet. An admin can add a provider key in Settings, or a local model with the cog in the top banner.',
       );
     if (!name) return (await this.defaultModel(list))!;
     const m = list.find((x) => x.id === name || x.aliases?.includes(name));

@@ -115,6 +115,27 @@ To run a published release instead of building, set `CCA_VERSION` to its version
 | `CCA_BACKUP_KEEP_DAYS`  | `14`                                           | Days to keep archives                                        |
 | `CCA_BACKUP_DIR`        | `backups` (a Docker volume)                    | Where archives go: a volume name or a host folder            |
 
+## Local models
+
+Models you run yourself behind an OpenAI-compatible API (Ollama, LM Studio, vLLM, llama.cpp
+server, LocalAI...) are added at first-run setup (`/setup`, _Local models_) or later by an admin
+with the cog in the app's top banner. Each one shows up in the model list next to the provider
+models. A local model alone is enough to finish setup.
+
+The app container makes the calls, so `localhost` in the address means the container itself. For a
+model server on the Docker host use `host.docker.internal` (this file maps it on Linux too):
+
+| Server           | Address from the container             |
+| ---------------- | -------------------------------------- |
+| Ollama           | `http://host.docker.internal:11434/v1` |
+| LM Studio        | `http://host.docker.internal:1234/v1`  |
+| vLLM             | `http://host.docker.internal:8000/v1`  |
+| llama.cpp server | `http://host.docker.internal:8080/v1`  |
+
+The model server must listen on an address the container can reach, not only 127.0.0.1: for Ollama
+set `OLLAMA_HOST=0.0.0.0` (on Windows and macOS with Docker Desktop, the default works). A model
+server in another Compose service is reached by its service name, for example `http://ollama:11434/v1`.
+
 ## Hardening in place
 
 The app runs as a non-root user on a read-only root filesystem with every Linux capability

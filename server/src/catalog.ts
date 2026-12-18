@@ -6,7 +6,8 @@ import type { ProviderId } from './config.js';
  *  disappears instead of failing. Admins can add other model IDs in Settings. */
 export interface CatalogModel {
   id: string;
-  provider: ProviderId;
+  /** 'local': a model an admin added behind an OpenAI-compatible API (see local.ts). */
+  provider: ProviderId | 'local';
   /** Short name, as the page shows it in reports. */
   label: string;
   /** One line shown in the model picker. */
@@ -105,6 +106,9 @@ export function mapEffort(model: CatalogModel, effort: string): string | undefin
       const up = levels.find((l) => LEVEL_ORDER.indexOf(l) >= want);
       return up ?? levels[levels.length - 1];
     }
+    case 'local':
+      // Local models run with the settings of their own server.
+      return undefined;
     case 'deepseek':
       if (e === 'off' || e === 'low' || e === 'high' || e === 'max') return e;
       if (e === 'medium' || e === 'xhigh') return 'high';

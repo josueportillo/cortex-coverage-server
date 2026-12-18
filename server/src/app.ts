@@ -5,6 +5,7 @@ import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { registerApi } from './api.js';
 import { SESSION_COOKIE, type User } from './auth.js';
 import { PROVIDER_LABELS, type CatalogModel } from './catalog.js';
+import { LOCAL_LABEL } from './local.js';
 import type { Config } from './config.js';
 import { createServices, type ServiceOverrides, type Services } from './services.js';
 
@@ -48,13 +49,15 @@ const jsonForScript = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c')
 
 export function modelSelect(models: CatalogModel[], def: string | undefined): string {
   if (!models.length)
-    return '<select id="model"><option value="" disabled selected>No model is set up yet: an admin adds a provider key in Settings</option></select>';
+    return '<select id="model"><option value="" disabled selected>No model is set up yet: an admin adds a provider key in Settings or a local model with the cog</option></select>';
   const groups = new Map<string, CatalogModel[]>();
   for (const m of models) groups.set(m.provider, [...(groups.get(m.provider) ?? []), m]);
   const html = [...groups]
     .map(
       ([p, list]) =>
-        `<optgroup label="${esc(PROVIDER_LABELS[p as CatalogModel['provider']])}">` +
+        (p === 'local'
+          ? `<optgroup label="${esc(LOCAL_LABEL)}" data-local="1">`
+          : `<optgroup label="${esc(PROVIDER_LABELS[p as keyof typeof PROVIDER_LABELS])}">`) +
         list
           .map(
             (m) =>

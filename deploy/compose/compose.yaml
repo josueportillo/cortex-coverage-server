@@ -46,6 +46,10 @@ services:
     ports:
       # Loopback only by default. With the https profile, Caddy is the public entry point.
       - '${CCA_BIND:-127.0.0.1}:${CCA_HTTP_PORT:-8080}:8080'
+    # Local models (Ollama, LM Studio, vLLM...) running on the Docker host are reached at
+    # http://host.docker.internal:<port>/v1 from the app. Needed on Linux; Docker Desktop has it already.
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     volumes:
       - data:/data
     read_only: true

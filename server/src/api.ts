@@ -11,6 +11,7 @@ import {
 import { PROVIDER_LABELS } from './catalog.js';
 import { PROVIDER_IDS, type Config, type ProviderId } from './config.js';
 import { DOCS_TOOLS, DocsError } from './docs.js';
+import type { LocalModelInput } from './local.js';
 import type { CustomModel } from './models.js';
 import { ProviderError } from './providers.js';
 import type { Services } from './services.js';
@@ -145,6 +146,7 @@ export function registerApi(app: FastifyInstance, config: Config, svc: Services)
       password?: unknown;
       keys?: Partial<Record<ProviderId, unknown>>;
       googleClientId?: unknown;
+      localModels?: unknown;
     };
     if (svc.limiter.blocked(`setup:${req.ip}`))
       return fail(reply, 429, 'rate_limited', 'Too many attempts. Wait 15 minutes and try again.');
@@ -177,8 +179,9 @@ export function registerApi(app: FastifyInstance, config: Config, svc: Services)
       const k = String(b.keys?.[id] ?? '').trim();
       if (k && !config.envKeys[id]) keys.push([id, k]);
     }
-    if (!keys.length && !Object.keys(config.envKeys).length)
-      return fail(reply, 400, 'invalid_argument', 'Add at least one provider API key.');
+    const locals = Array.isArray(b.localModels) ? (b.localModels as LocalModelInput[]) : [];
+    if (!keys.length && !Object.keys(config.envKeys).length && !locals.length)
+      return fail(reply, 400, 'invalid_argument', 'Add at least one provider API key or one local model.');
     for (const [id, k] of keys) {
       try {
         await models.checkKey(id, k);
@@ -187,15 +190,36 @@ export function registerApi(app: FastifyInstance, config: Config, svc: Services)
         return fail(reply, 400, err.code, `${PROVIDER_LABELS[id]}: ${err.message}`);
       }
     }
+    // A local model is checked the same way: its server must answer and list the model.
+    for (const m of locals) {
+      const label = String(m?.name || m?.model || 'Local model');
+      try {
+        const found = await models.local.check(m?.baseUrl, String(m?.apiKey ?? ''));
+        m.baseUrl = found.baseUrl;
+        if (found.models.length && !found.models.includes(String(m?.model ?? '').trim()))
+          throw new ProviderError(
+            'model_unavailable',
+            `the server does not list a model called "${m?.model}". It offers: ${found.models.slice(0, 10).join(', ')}.`,
+          );
+      } catch (e) {
+        const err = e instanceof ProviderError ? e : new ProviderError('provider_failed', String(e));
+        return fail(reply, 400, err.code, `${label}: ${err.message}`);
+      }
+    }
     if ((await accounts.count()) > 0)
       return fail(reply, 409, 'already_set_up', 'This server is already set up.');
+    try {
+      if (locals.length) await models.local.save(locals);
+    } catch (e) {
+      return fail(reply, 400, 'invalid_argument', (e as Error).message);
+    }
     for (const [id, k] of keys) await models.setKey(id, k);
     if (googleClientId) await settings.set('googleClientId', googleClientId);
     const user = await accounts.create({ email, name, role: 'admin', password: b.password as string });
     await svc.setup.clear();
     const s = await accounts.createSession(user.id);
     reply.setCookie(SESSION_COOKIE, s.token, { ...sessionCookie(config, req), maxAge: s.maxAge });
-    await svc.audit(user.id, 'setup', { providers: keys.map(([id]) => id) });
+    await svc.audit(user.id, 'setup', { providers: keys.map(([id]) => id), localModels: locals.length });
     req.log.info({ email }, 'setup finished: first admin created');
     return { user };
   });
@@ -344,7 +368,7 @@ export function registerApi(app: FastifyInstance, config: Config, svc: Services)
 
   /* ---------- settings the page reads (same shape as local mode) ---------- */
 
-  app.get('/api/config', async (req) => {
+  async function pageConfig(req: FastifyRequest) {
     const ds = (await models.providers()).find((p) => p.id === 'deepseek')!;
     return {
       deepseek: ds.configured,
@@ -352,13 +376,17 @@ export function registerApi(app: FastifyInstance, config: Config, svc: Services)
       googleClientId: await settings.get('googleClientId', ''),
       canEdit: req.user!.role === 'admin',
       port: config.port,
+      localModels: await models.local.publicList(),
+      // First-run setup already offered local models on /setup.
+      firstStart: false,
     };
-  });
+  }
+  app.get('/api/config', async (req) => pageConfig(req));
 
   app.post('/api/config', async (req, reply) => {
     if (req.user!.role !== 'admin')
       return fail(reply, 403, 'forbidden', 'Only an admin can change settings.');
-    const b = (req.body ?? {}) as { deepseekKey?: unknown; googleClientId?: unknown };
+    const b = (req.body ?? {}) as { deepseekKey?: unknown; googleClientId?: unknown; localModels?: unknown };
     if ('deepseekKey' in b) {
       const r = await setProviderKey(req, reply, 'deepseek', b.deepseekKey);
       if (r) return r;
@@ -375,7 +403,37 @@ export function registerApi(app: FastifyInstance, config: Config, svc: Services)
       await settings.set('googleClientId', id || null);
       await svc.audit(req.user!.id, 'setting_changed', { googleClientId: !!id });
     }
-    return { ok: true };
+    if ('localModels' in b) {
+      try {
+        const list = await models.local.save(b.localModels);
+        await svc.audit(req.user!.id, 'local_models_changed', { models: list.map((m) => m.id) });
+      } catch (e) {
+        return fail(reply, 400, 'invalid_argument', (e as Error).message);
+      }
+    }
+    // The same answer as GET, so the page can keep what it shows in step.
+    return pageConfig(req);
+  });
+
+  /* The settings window: which models does an OpenAI-compatible server offer? Admins only, since
+     the server makes the request (it could otherwise be used to probe the server's network). */
+  app.post('/api/local-models/check', async (req, reply) => {
+    if (req.user!.role !== 'admin')
+      return fail(reply, 403, 'forbidden', 'Only an admin can set up local models.');
+    const b = (req.body ?? {}) as { baseUrl?: unknown; apiKey?: unknown; id?: unknown };
+    const typed = typeof b.apiKey === 'string' ? b.apiKey.trim() : '';
+    const key = typed || (typeof b.id === 'string' && b.id ? await models.local.key(b.id) : '');
+    try {
+      return await models.local.check(b.baseUrl, key);
+    } catch (e) {
+      const err = e instanceof ProviderError ? e : new ProviderError('provider_failed', String(e));
+      return fail(
+        reply,
+        400,
+        err.code === 'key_invalid' ? 'local_key_invalid' : 'local_unreachable',
+        err.message,
+      );
+    }
   });
 
   async function setProviderKey(req: FastifyRequest, reply: FastifyReply, id: ProviderId, raw: unknown) {

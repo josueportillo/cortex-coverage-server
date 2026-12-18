@@ -1,5 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import crypto from 'node:crypto';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -45,6 +47,49 @@ const adapters = {
   gemini: fakeAdapter('gemini'),
   deepseek: fakeAdapter('deepseek'),
 };
+
+/** Stands in for an OpenAI-compatible model server (Ollama, LM Studio...), on /v1 only.
+ *  Model "picky" refuses JSON mode like LM Studio; the key "sk-local" is required on /keyed/v1. */
+const localCalls: Array<{ model: string; json: boolean; auth: string }> = [];
+let LOCAL = '';
+const localServer = http.createServer(async (req, res) => {
+  const send = (code: number, body: unknown) => {
+    res.writeHead(code, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  const url = req.url ?? '';
+  const keyed = url.startsWith('/keyed');
+  if (keyed && req.headers.authorization !== 'Bearer sk-local')
+    return send(401, { error: { message: 'no' } });
+  const p = url.replace(/^\/keyed/, '');
+  if (p === '/v1/models') return send(200, { data: [{ id: 'llama-test' }, { id: 'picky' }] });
+  if (p !== '/v1/chat/completions') return send(404, { error: 'not found' });
+  let raw = '';
+  for await (const c of req) raw += c;
+  const b = JSON.parse(raw);
+  localCalls.push({
+    model: b.model,
+    json: !!b.response_format,
+    auth: String(req.headers.authorization ?? ''),
+  });
+  if (b.model === 'picky' && b.response_format)
+    return send(400, { error: { message: "'response_format.type' must be 'json_schema'" } });
+  if (b.model !== 'llama-test' && b.model !== 'picky')
+    return send(404, { error: { message: 'model not found' } });
+  const prompt: string = b.messages[1].content;
+  const content =
+    '<think>{"draft": true}</think>' + JSON.stringify({ results: [{ echo: prompt, model: b.model }] });
+  send(200, {
+    model: b.model,
+    choices: [{ finish_reason: 'stop', message: { content } }],
+    usage: { prompt_tokens: 3, completion_tokens: 4 },
+  });
+});
+beforeAll(async () => {
+  await new Promise<void>((r) => localServer.listen(0, '127.0.0.1', r));
+  LOCAL = `http://127.0.0.1:${(localServer.address() as AddressInfo).port}`;
+});
+afterAll(() => new Promise<void>((r) => localServer.close(() => r())));
 
 const backends: Array<[string, string]> = [['sqlite', '']];
 if (process.env.CCA_TEST_DATABASE_URL) backends.push(['postgres', process.env.CCA_TEST_DATABASE_URL]);
@@ -295,7 +340,86 @@ describe.each(backends)('server on %s', (_kind, databaseUrl) => {
 
   it('answers the page settings call like local mode', async () => {
     const c = (await call('GET', '/api/config')).json();
-    expect(c).toMatchObject({ deepseek: true, deepseekFromEnv: false, canEdit: true });
+    expect(c).toMatchObject({
+      deepseek: true,
+      deepseekFromEnv: false,
+      canEdit: true,
+      localModels: [],
+      firstStart: false,
+    });
+  });
+
+  it('adds local models behind an OpenAI-compatible API and runs calls on them', async () => {
+    // The check finds the models and adds the missing /v1.
+    let res = await call('POST', '/api/local-models/check', { baseUrl: LOCAL });
+    expect(res.json()).toEqual({ baseUrl: LOCAL + '/v1', models: ['llama-test', 'picky'] });
+    res = await call('POST', '/api/local-models/check', { baseUrl: LOCAL + '/keyed/v1' });
+    expect(res.json().error.code).toBe('local_key_invalid');
+    res = await call('POST', '/api/local-models/check', { baseUrl: 'http://127.0.0.1:1/v1' });
+    expect(res.json().error.code).toBe('local_unreachable');
+
+    res = await call('POST', '/api/config', {
+      localModels: [
+        {
+          name: 'Llama test',
+          baseUrl: LOCAL + '/keyed/v1/',
+          model: 'llama-test',
+          apiKey: 'sk-local',
+          concurrency: 1,
+        },
+        { name: 'Picky', baseUrl: LOCAL + '/v1', model: 'picky' },
+      ],
+    });
+    expect(res.statusCode).toBe(200);
+    const saved = res.json().localModels;
+    expect(saved.map((m: { id: string }) => m.id)).toEqual(['local:llama-test', 'local:picky']);
+    expect(saved[0]).toMatchObject({
+      baseUrl: LOCAL + '/keyed/v1',
+      hasKey: true,
+      jsonMode: true,
+      concurrency: 1,
+    });
+    expect(JSON.stringify(saved)).not.toContain('sk-local');
+
+    // In the model list and the page's picker, in their own group.
+    const models = (await call('GET', '/api/models')).json().models;
+    expect(
+      models.filter((m: { provider: string }) => m.provider === 'local').map((m: { id: string }) => m.id),
+    ).toEqual(['local:llama-test', 'local:picky']);
+    const page = await call('GET', '/');
+    expect(page.body).toContain('<optgroup label="Local models (OpenAI-compatible API)" data-local="1">');
+
+    // A call: key sent, <think> dropped, the JSON-mode object unwrapped into the array the prompt asks for.
+    let job = await waitJob(
+      (await call('POST', '/api/sample', { prompt: 'Return a JSON array', model: 'local:llama-test' })).json()
+        .job,
+    );
+    expect(job.status).toBe('done');
+    expect(job.value).toEqual([{ echo: 'Return a JSON array', model: 'llama-test' }]);
+    expect(localCalls.at(-1)).toEqual({ model: 'llama-test', json: true, auth: 'Bearer sk-local' });
+    // A server that refuses JSON mode is asked again without it.
+    job = await waitJob(
+      (await call('POST', '/api/sample', { prompt: 'one object', model: 'local:picky' })).json().job,
+    );
+    expect(job.value).toEqual({ results: [{ echo: 'one object', model: 'picky' }] });
+    expect(localCalls.slice(-2).map((c) => c.json)).toEqual([true, false]);
+
+    // Editing without a key keeps the saved one; removing a model removes its key too.
+    res = await call('POST', '/api/config', {
+      localModels: [
+        { id: 'local:llama-test', name: 'Llama', baseUrl: LOCAL + '/keyed/v1', model: 'llama-test' },
+      ],
+    });
+    expect(res.json().localModels).toEqual([
+      expect.objectContaining({ id: 'local:llama-test', name: 'Llama', hasKey: true }),
+    ]);
+    res = await call('POST', '/api/sample', { prompt: 'x', model: 'local:picky' });
+    expect(res.json().error.code).toBe('model_unavailable');
+    expect(
+      (await call('POST', '/api/config', { localModels: [{ baseUrl: 'ftp://x', model: 'y' }] })).statusCode,
+    ).toBe(400);
+    await call('POST', '/api/config', { localModels: [] });
+    expect((await call('GET', '/api/config')).json().localModels).toEqual([]);
   });
 
   it('manages people, roles and passwords', async () => {
@@ -405,5 +529,66 @@ describe('config', () => {
   it('reads provider keys from the environment', () => {
     const c = loadConfig({ ANTHROPIC_API_KEY: ' k1 ', GEMINI_API_KEY: 'k2' });
     expect(c.envKeys).toEqual({ anthropic: 'k1', gemini: 'k2' });
+  });
+});
+
+describe('first-run setup with only a local model', () => {
+  it('needs a key or a local model, checks the local server, then offers its model', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccs-local-'));
+    fs.mkdirSync(path.join(dir, 'web'));
+    fs.writeFileSync(
+      path.join(dir, 'web', 'index.html'),
+      '<html><select id="model"></select><script src="local-claude.js"></script></html>',
+    );
+    const app = buildApp(
+      {
+        ...loadConfig({}),
+        webDir: path.join(dir, 'web'),
+        publicDir: PUBLIC_DIR,
+        dataDir: path.join(dir, 'data'),
+        masterKey: crypto.randomBytes(32).toString('base64'),
+        setupCode: 'LOCAL-ONLY',
+        logLevel: 'silent',
+      },
+      { adapters },
+    );
+    try {
+      await app.ready();
+      const setup = (body: object) =>
+        app.inject({
+          method: 'POST',
+          url: '/api/setup',
+          headers: { 'content-type': 'application/json' },
+          payload: JSON.stringify({
+            code: 'LOCAL-ONLY',
+            email: 'a@example.com',
+            password: 'a long enough password',
+            ...body,
+          }),
+        });
+      expect((await setup({})).json().error.message).toMatch(/local model/);
+      const wrong = await setup({ localModels: [{ baseUrl: LOCAL, model: 'nope' }] });
+      expect(wrong.json().error.code).toBe('model_unavailable');
+      const ok = await setup({ localModels: [{ name: 'Llama', baseUrl: LOCAL, model: 'llama-test' }] });
+      expect(ok.statusCode).toBe(200);
+      const cookie = `cca_session=${ok.cookies.find((c) => c.name === 'cca_session')!.value}`;
+      const models = (await app.inject({ url: '/api/models', headers: { cookie } })).json();
+      expect(models).toEqual({
+        models: [
+          {
+            id: 'local:llama',
+            label: 'Llama',
+            hint: expect.stringContaining('llama-test on 127.0.0.1'),
+            provider: 'local',
+          },
+        ],
+        default: 'local:llama',
+      });
+      const cfg = (await app.inject({ url: '/api/config', headers: { cookie } })).json();
+      expect(cfg.localModels[0].baseUrl).toBe(LOCAL + '/v1');
+    } finally {
+      await app.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

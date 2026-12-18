@@ -201,7 +201,7 @@
     box.className = 'ccaAccount';
     box.innerHTML =
       '<span class="ccaWho"></span>' +
-      (BOOT.user.role === 'admin' ? '<a class="tbtn" href="/admin">Settings</a>' : '') +
+      (BOOT.user.role === 'admin' ? '<a class="tbtn" href="/admin">Admin</a>' : '') +
       '<button class="tbtn" type="button">Sign out</button>';
     box.querySelector('.ccaWho').textContent = BOOT.user.name || BOOT.user.email;
     box.querySelector('.ccaWho').title = BOOT.user.email + (BOOT.user.role === 'admin' ? ' (admin)' : '');
