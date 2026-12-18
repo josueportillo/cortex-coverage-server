@@ -1,0 +1,17 @@
+apiVersion: v2
+name: cortex-coverage
+description: Cortex Coverage Assessment, server edition. Maps SIEM use cases to Cortex XSIAM detections.
+type: application
+# The chart's own version. Bump it on every chart change.
+version: 0.1.0
+# The image tag used when image.tag is empty. Release images are tagged X.Y.Z (no "v").
+appVersion: '0.1.0'
+kubeVersion: '>=1.27.0-0'
+home: https://github.com/josueportillo/cortex-coverage-server
+sources:
+  - https://github.com/josueportillo/cortex-coverage-server
+keywords:
+  - cortex
+  - xsiam
+  - siem
+  - detection-coverage

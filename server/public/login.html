@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in · Cortex Coverage Assessment</title>
+    <link rel="stylesheet" href="/_cca/pages.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div><b>Cortex Coverage Assessment</b><small>SIEM use cases vs. XSIAM analytics alerts</small></div>
+    </header>
+    <main class="narrow">
+      <form class="card" id="f">
+        <h1>Sign in</h1>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required autofocus />
+        <label for="pw">Password</label>
+        <input id="pw" type="password" autocomplete="current-password" required />
+        <div style="margin-top: 16px"><button class="btn primary" id="go" type="submit">Sign in</button></div>
+        <div class="msg" id="msg"></div>
+        <p class="note">No account yet, or forgot the password? Ask an admin of this server.</p>
+      </form>
+    </main>
+    <script src="/_cca/pages.js"></script>
+    <script>
+      const { api, $, busy } = window.CCA;
+      $('#f').addEventListener('submit', (e) => {
+        e.preventDefault();
+        busy($('#go'), $('#msg'), async () => {
+          await api('auth/login', { email: $('#email').value, password: $('#pw').value });
+          const next = new URLSearchParams(location.search).get('next') || '/';
+          location.href = next.startsWith('/') && !next.startsWith('//') ? next : '/';
+        });
+      });
+    </script>
+  </body>
+</html>

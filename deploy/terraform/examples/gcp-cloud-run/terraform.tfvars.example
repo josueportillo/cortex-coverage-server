@@ -1,0 +1,5 @@
+project_id = "my-project"
+region     = "us-central1"
+# Cloud Run pulls from Artifact Registry or Docker Hub. An Artifact Registry remote repository
+# can proxy ghcr.io, for example:
+image = "us-central1-docker.pkg.dev/my-project/ghcr/josueportillo/cortex-coverage-server:0.1.0"

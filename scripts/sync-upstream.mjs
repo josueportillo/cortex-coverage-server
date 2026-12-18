@@ -139,7 +139,9 @@ export function run(argv) {
   }
 
   const count = copyWeb(source, commit, target);
-  const branch = args.ref === 'HEAD' ? gitText(source, ['rev-parse', '--abbrev-ref', 'HEAD']) : args.ref;
+  const branch = (
+    args.ref === 'HEAD' ? gitText(source, ['rev-parse', '--abbrev-ref', 'HEAD']) : args.ref
+  ).replace(/^origin\//, '');
   const upstream = {
     repo: 'josueportillo/cortex-reports',
     ref: branch,

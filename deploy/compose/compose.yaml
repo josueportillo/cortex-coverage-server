@@ -1,0 +1,124 @@
+# Cortex Coverage Assessment, server edition: Docker Compose.
+#
+#   cd deploy/compose
+#   cp .env.example .env              # then edit it
+#   docker compose up -d --build      # app and nightly backups, app on http://127.0.0.1:8080
+#
+# Profiles add services:
+#   --profile https     Caddy in front of the app, with automatic HTTPS for CCA_DOMAIN
+#   --profile postgres  PostgreSQL instead of the built-in SQLite (also set CCA_DATABASE_URL)
+#
+# See README.md in this folder for every setting.
+
+name: cortex-coverage
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '3' }
+
+services:
+  app:
+    <<: *common
+    image: ${CCA_IMAGE:-ghcr.io/josueportillo/cortex-coverage-server}:${CCA_VERSION:-latest}
+    build:
+      context: ../..
+    pull_policy: ${CCA_PULL_POLICY:-missing}
+    environment:
+      CCA_LOG_LEVEL: ${CCA_LOG_LEVEL:-info}
+      CCA_PUBLIC_URL: ${CCA_PUBLIC_URL:-}
+      CCA_SETUP_CODE: ${CCA_SETUP_CODE:-}
+      # Empty: SQLite in /data, and a master key the app creates in /data (both in the backups).
+      CCA_DATABASE_URL: ${CCA_DATABASE_URL:-}
+      CCA_MASTER_KEY: ${CCA_MASTER_KEY:-}
+      # Optional: keys set here win over keys entered in the app, and cannot be changed there.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    depends_on:
+      # Waits for PostgreSQL when the postgres profile is on; ignored otherwise.
+      postgres:
+        condition: service_healthy
+        required: false
+    ports:
+      # Loopback only by default. With the https profile, Caddy is the public entry point.
+      - '${CCA_BIND:-127.0.0.1}:${CCA_HTTP_PORT:-8080}:8080'
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    # The image's own HEALTHCHECK polls /healthz; Caddy and the backup service wait for it.
+
+  caddy:
+    <<: *common
+    profiles: [https]
+    image: caddy:2-alpine
+    depends_on:
+      app: { condition: service_healthy }
+    environment:
+      CCA_DOMAIN: ${CCA_DOMAIN:-localhost}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+
+  postgres:
+    <<: *common
+    profiles: [postgres]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${CCA_POSTGRES_DB:-cortex_coverage}
+      POSTGRES_USER: ${CCA_POSTGRES_USER:-cortex_coverage}
+      # Required with this profile: Postgres refuses to start while it is empty.
+      POSTGRES_PASSWORD: ${CCA_POSTGRES_PASSWORD:-}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Not published: only the app and the backup service reach it, on the Compose network.
+
+  backup:
+    <<: *common
+    image: cortex-coverage-backup:local
+    build:
+      context: ./backup
+    pull_policy: build
+    # The app's user, so SQLite's lock files stay the app's and the archives are readable by it.
+    user: '1000:1000'
+    depends_on:
+      app: { condition: service_healthy }
+    environment:
+      CCA_BACKUP_AT: ${CCA_BACKUP_AT:-02:00}
+      CCA_BACKUP_KEEP_DAYS: ${CCA_BACKUP_KEEP_DAYS:-14}
+      TZ: ${CCA_TZ:-UTC}
+      # Used only when the postgres service answers (the postgres profile is on).
+      PGHOST: postgres
+      PGDATABASE: ${CCA_POSTGRES_DB:-cortex_coverage}
+      PGUSER: ${CCA_POSTGRES_USER:-cortex_coverage}
+      PGPASSWORD: ${CCA_POSTGRES_PASSWORD:-}
+    volumes:
+      # Read-write: SQLite needs its lock files even to read a database in WAL mode.
+      - data:/data
+      # A named volume by default. To keep archives on the host instead, set CCA_BACKUP_DIR to a
+      # folder owned by uid 1000.
+      - ${CCA_BACKUP_DIR:-backups}:/backups
+
+volumes:
+  data:
+  backups:
+  postgres:
+  caddy-data:
+  caddy-config:
