@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { CatalogModel } from './catalog.js';
-import type { Config, ProviderId } from './config.js';
+import type { Config } from './config.js';
+import { unwrapArray } from './local.js';
 import type { Db } from './db.js';
 import type { Models } from './models.js';
 import { ProviderError, extractJson, toProviderError } from './providers.js';
@@ -70,7 +71,8 @@ class Slots {
 export class Jobs {
   private local = new Map<string, AbortController>();
   private closing = false;
-  private slots = new Map<ProviderId, Slots>();
+  /** Per provider, and per local model (its own concurrency). */
+  private slots = new Map<string, Slots>();
 
   constructor(
     private db: Db,
@@ -79,9 +81,9 @@ export class Jobs {
     private log: FastifyBaseLogger,
   ) {}
 
-  private slotsFor(p: ProviderId) {
-    let s = this.slots.get(p);
-    if (!s) this.slots.set(p, (s = new Slots(this.config.concurrency)));
+  private slotsFor(name: string, max = this.config.concurrency) {
+    let s = this.slots.get(name);
+    if (!s) this.slots.set(name, (s = new Slots(max)));
     return s;
   }
 
@@ -110,29 +112,41 @@ export class Jobs {
         .catch((e: unknown) => this.log.warn({ err: e, job: id }, 'job heartbeat failed'));
     }, HEARTBEAT_MS);
     beat.unref();
-    const slots = this.slotsFor(model.provider);
+    const local =
+      model.provider === 'local'
+        ? (await this.models.local.list()).find((m) => m.id === model.id)
+        : undefined;
+    const slots = local ? this.slotsFor(local.id, local.concurrency) : this.slotsFor(model.provider);
     let acquired = false;
     const started = Date.now();
     try {
       await slots.acquire(ac.signal);
       acquired = true;
       await this.db.run("UPDATE jobs SET status = 'running', updated_at = ? WHERE id = ?", [Date.now(), id]);
-      const key = await this.models.key(model.provider);
-      if (!key) throw new ProviderError('key_invalid', 'This provider has no API key any more.');
+      if (model.provider === 'local' && !local)
+        throw new ProviderError('model_unavailable', 'This local model is no longer set up.');
+      const key = local
+        ? ''
+        : ((await this.models.key(model.provider as Exclude<typeof model.provider, 'local'>)) ?? '');
+      if (!local && !key) throw new ProviderError('key_invalid', 'This provider has no API key any more.');
       const timeout = AbortSignal.timeout(this.config.modelTimeoutMs);
       const signal = AbortSignal.any([ac.signal, timeout]);
       let res;
       try {
-        res = await this.models.adapters[model.provider].complete({
-          key,
-          baseUrl: this.models.baseUrl(model.provider),
-          model,
-          effort,
-          system: SYSTEM,
-          prompt,
-          signal,
-          timeoutMs: this.config.modelTimeoutMs,
-        });
+        if (local) res = await this.models.local.complete(local, SYSTEM, prompt, signal);
+        else
+          res = await this.models.adapters[
+            model.provider as Exclude<typeof model.provider, 'local'>
+          ].complete({
+            key,
+            baseUrl: this.models.baseUrl(model.provider as Exclude<typeof model.provider, 'local'>),
+            model,
+            effort,
+            system: SYSTEM,
+            prompt,
+            signal,
+            timeoutMs: this.config.modelTimeoutMs,
+          });
       } catch (e) {
         if (timeout.aborted && !ac.signal.aborted)
           throw new ProviderError(
@@ -141,7 +155,7 @@ export class Jobs {
           );
         throw toProviderError(model.provider, e, ac.signal);
       }
-      const value = extractJson(res.text);
+      const value = local ? unwrapArray(extractJson(res.text), prompt) : extractJson(res.text);
       await this.db.run(
         "UPDATE jobs SET status = 'done', result = ?, usage = ?, updated_at = ? WHERE id = ?",
         [JSON.stringify(value), JSON.stringify({ ...res.usage, model: res.model }), Date.now(), id],

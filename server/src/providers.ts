@@ -61,9 +61,13 @@ const NAMES: Record<ProviderId, string> = {
 
 /** Map an SDK error (all three SDKs expose an HTTP status) to a shared code and a message
  *  that never includes the key. */
-export function toProviderError(provider: ProviderId, e: unknown, signal?: AbortSignal): ProviderError {
+export function toProviderError(
+  provider: ProviderId | 'local',
+  e: unknown,
+  signal?: AbortSignal,
+): ProviderError {
   if (e instanceof ProviderError) return e;
-  const name = NAMES[provider];
+  const name = provider === 'local' ? 'The local model' : NAMES[provider];
   if (signal?.aborted || (e as Error)?.name === 'AbortError' || e instanceof Anthropic.APIUserAbortError)
     return new ProviderError('aborted', 'Stopped.');
   if (e instanceof Anthropic.APIConnectionTimeoutError || e instanceof OpenAI.APIConnectionTimeoutError)
@@ -282,7 +286,11 @@ export const ADAPTERS: Record<ProviderId, ProviderAdapter> = { anthropic, openai
 
 /** The reply should be only JSON; models sometimes wrap it in a code fence or a sentence. */
 export function extractJson(text: string): unknown {
-  let t = String(text || '').trim();
+  // Reasoning models served locally often put their thinking in <think>...</think> before the answer.
+  let t = String(text || '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/^[\s\S]*<\/think>/i, '')
+    .trim();
   const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fence) t = fence[1]!.trim();
   try {

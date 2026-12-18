@@ -124,6 +124,11 @@ pre{background:#071a12;color:#c9f2dc;border-radius:9px;padding:12px;overflow-x:a
 .foot{color:var(--mute);font-size:12.5px;margin-top:24px}
 .setup{margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2);font-size:13.5px}
 .setup input{margin:6px 0}
+.lmTable td,.lmTable th{vertical-align:top}.lmTable code{font-size:12.5px}.lmAct{white-space:nowrap;text-align:right}.lmAct .btn{margin-left:6px}
+.lmGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 14px;margin-top:8px}.lmGrid .field{margin:0}.lmGrid input:not([type=checkbox]){width:100%;box-sizing:border-box}
+.chk,.field label.chk{display:flex;align-items:center;gap:6px;font-weight:400;margin-top:4px}.chk input{width:auto;margin:0}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;font:inherit}
+#settingsBtn{padding:6px 9px}
 .modal{position:fixed;inset:0;background:rgba(3,12,8,.55);display:grid;place-items:center;z-index:50;padding:16px}
 .mbox{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(860px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px}
 .mbox.wide{width:min(1200px,100%)}
@@ -186,6 +191,7 @@ input.bad,select.bad{border-color:var(--none);box-shadow:0 0 0 2px var(--noneBg)
     <div>Cortex Coverage Assessment<small>SIEM use cases vs. XSIAM analytics alerts</small></div>
   </button>
   <div class="kb" id="kbBox"><span class="dot" id="kbDot"></span><span id="kbText">Loading knowledge base…</span><button id="kbCheck" type="button">Check for updates</button></div>
+  <button class="tbtn hidden" id="settingsBtn" type="button" aria-label="Settings: local models" title="Settings: local models"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   <button class="tbtn" id="themeBtn" type="button" aria-label="Toggle light or dark theme"><span id="themeIcon">☾</span><span id="themeLbl">Dark</span></button>
 </header>
 <nav class="rail hidden" id="rail" aria-label="Steps">

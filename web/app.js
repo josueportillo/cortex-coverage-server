@@ -35,17 +35,19 @@ const LOCAL_MODEL=()=>IS_LOCAL()?($('#model').value||'sonnet'):'';
 const MODEL_LABELS={sonnet:'Sonnet',opus:'Opus','deepseek-v4-flash':'DeepSeek V4 Flash','deepseek-v4-pro':'DeepSeek V4 Pro'};
 const modelLabel=m=>MODEL_LABELS[m]||m;
 const isDeepSeek=m=>/^deepseek-/.test(m||'');
+const isLocalModel=m=>/^local:/.test(m||'');
 MODEL_LABELS['deepseek-flash']='DeepSeek Flash';MODEL_LABELS['deepseek-v4-flash']='DeepSeek Flash';
 /* effort: Claude Code's --effort levels; for DeepSeek, thinking on/off and its reasoning effort. Empty = the model's default. */
 const EFFORTS={claude:[['','Model default'],['low','Low'],['medium','Medium'],['high','High'],['xhigh','Extra high'],['max','Max']],
   deepseek:[['','Model default (thinking, high)'],['off','Thinking off'],['low','Low'],['high','High'],['max','Max']]};
-const effortList=m=>EFFORTS[isDeepSeek(m)?'deepseek':'claude'];
+EFFORTS.local=[['','Model default (set on its server)']];
+const effortList=m=>EFFORTS[isLocalModel(m)?'local':isDeepSeek(m)?'deepseek':'claude'];
 const effortLabel=e=>(EFFORTS.claude.concat(EFFORTS.deepseek).find(x=>x[0]===e)||[e,e])[1]+(e&&e!=='off'?' effort':'');
 const effortOptions=(m,sel)=>{const l=effortList(m);const v=l.some(x=>x[0]===sel)?sel:'';return l.map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${esc(t)}</option>`).join('');};
 const LOCAL_EFFORT=()=>IS_LOCAL()?$('#effort').value:'';
 const runLabel=(m,e)=>modelLabel(m)+(e?' · '+effortLabel(e):'');
 // errors that stop a whole run instead of failing one batch (retrying cannot fix them)
-const FATAL_CODES=new Set(['not_granted','deepseek_key_missing','deepseek_key_invalid','deepseek_no_balance']);
+const FATAL_CODES=new Set(['local_model_missing','local_key_invalid','local_unreachable','not_granted','deepseek_key_missing','deepseek_key_invalid','deepseek_no_balance']);
 const modelOptions=sel=>[...$('#model').querySelectorAll('optgroup')].map(g=>`<optgroup label="${esc(g.label)}">${[...g.querySelectorAll('option')].map(o=>`<option value="${esc(o.value)}" ${o.value===sel?'selected':''}>${esc(modelLabel(o.value))}</option>`).join('')}</optgroup>`).join('');
 
 /* ---------------- one-time setup kept by the local server (DeepSeek key, Google client ID) ---------------- */
@@ -593,6 +595,7 @@ function readDetails(quiet){
   if(!customer){miss.push('customer name');$('#cust').classList.add('bad');}
   if(!siem2){miss.push('origin SIEM');(sv==='Other'?$('#siemOther'):$('#siem')).classList.add('bad');}
   if(miss.length){if(!quiet||FILE)$('#detErr').innerHTML=`<div class="errbox">Add the ${miss.join(' and ')} to continue.</div>`;return false;}
+  if(isLocalModel(LOCAL_MODEL())&&CONF&&!(CONF.localModels||[]).some(m=>m.id===LOCAL_MODEL())){if(!quiet||FILE)$('#detErr').innerHTML='<div class="errbox">This local model is no longer set up. Pick another model, or add it again with the cog in the top banner.</div>';return false;}
   if(isDeepSeek(LOCAL_MODEL())&&CONF&&!CONF.deepseek){if(!quiet||FILE)$('#detErr').innerHTML='<div class="errbox">Set up the DeepSeek API key under Model first, or pick a Claude model.</div>';return false;}
   if(!$('#detErr .okbox')) $('#detErr').innerHTML='';
   META={customer,siem:siem2,name:$('#rname').value.trim(),description:$('#rdesc').value.trim(),model:LOCAL_MODEL(),effort:LOCAL_EFFORT()};
@@ -601,7 +604,7 @@ function readDetails(quiet){
   return true;
 }
 function newAssessment(){
-  if(IS_LOCAL()){$('#modelBox').classList.remove('hidden');const m=store.get('cca-model');if(m&&[...$('#model').options].some(o=>o.value===m))$('#model').value=m;$('#effortBox').classList.remove('hidden');$('#effort').innerHTML=effortOptions($('#model').value,store.get('cca-effort')||'');effortNote();DS_EDIT=false;loadConf().then(renderDsSetup);renderDsSetup();}
+  if(IS_LOCAL()){$('#modelBox').classList.remove('hidden');const m=store.get('cca-model');if(m&&[...$('#model').options].some(o=>o.value===m))$('#model').value=m;$('#effortBox').classList.remove('hidden');$('#effort').innerHTML=effortOptions($('#model').value,store.get('cca-effort')||'');effortNote();DS_EDIT=false;loadConf().then(()=>{applyLocalModels();const m=store.get('cca-model');if(m&&$('#model').value!==m&&[...$('#model').options].some(o=>o.value===m)){$('#model').value=m;$('#effort').innerHTML=effortOptions(m,store.get('cca-effort')||'');effortNote();}renderDsSetup();});renderDsSetup();}
   ['#cust','#rname','#rdesc','#siemOther'].forEach(id=>{$(id).value='';$(id).classList.remove('bad');});
   $('#siem').value='';$('#siem').classList.remove('bad');$('#siemOtherBox').classList.add('hidden');
   $('#detErr').innerHTML='';$('#fileErr').innerHTML='';$('#contRow').classList.add('hidden');$('#saveMsg').innerHTML='';
@@ -777,7 +780,7 @@ function renderDsSetup(){
   box.innerHTML=`<b>One-time setup.</b> Paste your DeepSeek API key (platform.deepseek.com → API keys). It is checked with DeepSeek, then saved on this computer only, outside the project folder.
 <input type="password" id="dsKey" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="DeepSeek API key"><div class="row"><button class="btn sm primary" id="dsSave" type="button">Save key</button>${CONF.deepseek?'<button class="btn sm" id="dsCancel" type="button">Cancel</button>':''}<span class="note" id="dsMsg"></span></div>`;
 }
-function effortNote(){$('#effortNote').textContent=isDeepSeek($('#model').value)?'Thinking is on by default at high effort. Medium and extra high map to high.':'Higher effort is slower and uses more of your plan. Defaults per Anthropic: Opus medium, Sonnet high.';}
+function effortNote(){const m=$('#model').value;$('#effortNote').textContent=isLocalModel(m)?'Local models run with the settings of their own server.':isDeepSeek(m)?'Thinking is on by default at high effort. Medium and extra high map to high.':'Higher effort is slower and uses more of your plan. Defaults per Anthropic: Opus medium, Sonnet high.';}
 $('#model').addEventListener('change',()=>{DS_EDIT=false;renderDsSetup();$('#detErr').innerHTML='';$('#effort').innerHTML=effortOptions($('#model').value,$('#effort').value);effortNote();});
 $('#retryModel').addEventListener('change',()=>{$('#retryEffort').innerHTML=effortOptions($('#retryModel').value,$('#retryEffort').value);});
 $('#dsSetup').addEventListener('click',async e=>{
@@ -792,6 +795,111 @@ $('#dsSetup').addEventListener('click',async e=>{
     catch(err){e.target.disabled=false;if($('#dsMsg'))$('#dsMsg').textContent=err.message;else $('#dsSetup').insertAdjacentHTML('beforeend',`<div class="errbox">${esc(err.message)}</div>`);}
   }
 });
+
+/* ---------------- local models (any OpenAI-compatible API): settings window behind the cog in the top banner ----------------
+   The server (local/server.mjs, or the server edition) keeps the list; the page adds them to the Model list as
+   "local:<name>" ids, next to the other models. Shown at first start too, where the server says firstStart. */
+let LM_FORM=null, LM_FIRST=false;
+const LM_EXAMPLES=[['Ollama','http://localhost:11434/v1'],['LM Studio','http://localhost:1234/v1'],['vLLM','http://localhost:8000/v1'],['llama.cpp server','http://localhost:8080/v1']];
+const lmHost=u=>{try{return new URL(u).host;}catch{return u;}};
+function applyLocalModels(){
+  $('#settingsBtn')?.classList.toggle('hidden',!IS_LOCAL());
+  const list=CONF?.localModels||[];list.forEach(m=>{MODEL_LABELS[m.id]=m.name;});
+  const sel=$('#model');if(!sel)return;
+  const cur=sel.value;
+  sel.querySelectorAll('optgroup[data-local]').forEach(g=>g.remove());
+  if(list.length){
+    sel.querySelectorAll('option[value=""][disabled]').forEach(o=>o.remove()); // server edition: "No model is set up yet"
+    const g=document.createElement('optgroup');g.label='Local models (OpenAI-compatible API)';g.dataset.local='1';
+    g.innerHTML=list.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}: ${esc(m.model)} on ${esc(lmHost(m.baseUrl))}</option>`).join('');
+    sel.appendChild(g);
+  }
+  if([...sel.options].some(o=>o.value===cur))sel.value=cur;
+  if($('#effort')&&!$('#modelBox').classList.contains('hidden')){$('#effort').innerHTML=effortOptions(sel.value,$('#effort').value);effortNote();renderDsSetup();}
+}
+async function openSettings(first){
+  LM_FORM=null;LM_FIRST=!!first;
+  openModal(first?'Welcome: first-time setup':'Settings','<span class="spin"></span> Loading the settings…',true);
+  await loadConf();renderSettings();
+  if(first&&CONF?.canEdit)saveConf({setupDone:true}).catch(()=>{}); // ask only once
+}
+function renderSettings(msg){
+  const box=$('#mBody');if(!box||$('#modal').classList.contains('hidden'))return;
+  if(!CONF){box.innerHTML='<div class="errbox">The settings could not be read from the server.</div>';return;}
+  const list=CONF.localModels||[],edit=CONF.canEdit;
+  const who=window.CCA_SERVER_EDITION?'an admin':`someone on the computer that runs the server (open http://localhost:${CONF.port||8765} there)`;
+  const rows=list.length?`<table class="lmTable"><thead><tr><th>Name</th><th>Model</th><th>Server</th><th></th></tr></thead><tbody>${list.map((m,i)=>`<tr><td><b>${esc(m.name)}</b></td><td><code>${esc(m.model)}</code></td><td>${esc(m.baseUrl)}<br><small class="note">${m.concurrency||2} call${(m.concurrency||2)>1?'s':''} at once${m.jsonMode?'':' · JSON mode off'}${m.hasKey?' · API key saved':''}</small></td><td class="lmAct">${edit?`<button class="btn sm" type="button" data-lmedit="${i}">Edit</button><button class="btn sm danger" type="button" data-lmdel="${i}">Remove</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="note" style="margin:6px 0 10px">No local models yet.</p>';
+  box.innerHTML=`${LM_FIRST?`<p style="margin:0 0 10px">Before the first assessment you can hook up models you run yourself. This is optional: ${window.CCA_SERVER_EDITION?'the providers set up for this server':'Claude through your Claude plan, and DeepSeek with your own key,'} stay available, and you can add or remove local models any time with the cog in the top banner.</p>`:''}
+<h3 style="margin:4px 0 4px">Local models (OpenAI-compatible API)</h3>
+<p class="note" style="margin:0 0 10px">Any server that speaks the OpenAI API works, for example ${LM_EXAMPLES.map(([n,u])=>`${n} (<code>${u}</code>)`).join(', ')}. Each model you add shows up in the Model list next to the other models, and prompts for it go only to that server.${window.CCA_SERVER_EDITION?' The address is reached from the server, so inside Docker use <code>http://host.docker.internal:11434/v1</code> for a model on the Docker host.':''}</p>
+${rows}${msg?`<div class="${msg[0]}">${esc(msg[1])}</div>`:''}
+${edit?(LM_FORM?lmFormHtml():'<button class="btn sm primary" type="button" id="lmAdd">+ Add a local model</button>'):`<p class="note">Only ${who} can add or remove local models.</p>`}
+${LM_FIRST?`<div class="row" style="margin-top:18px"><span class="spacer"></span><button class="btn ${list.length?'primary':''}" type="button" id="lmDone">${list.length?'Done':'Skip for now'}</button></div>`:''}`;
+  if(LM_FORM)$('#lmName')?.focus();
+}
+function lmFormHtml(){
+  const f=LM_FORM;
+  return `<div class="setup lmForm"><b>${f.i<0?'Add a local model':'Edit '+esc(f.name)}</b>
+<div class="lmGrid">
+<div class="field"><label for="lmUrl">Server address</label><input id="lmUrl" value="${esc(f.baseUrl)}" placeholder="http://localhost:11434/v1" spellcheck="false" autocomplete="off"></div>
+<div class="field"><label for="lmModel">Model <small>(the name its server knows it by)</small></label><input id="lmModel" list="lmList" value="${esc(f.model)}" placeholder="llama3.3:70b" spellcheck="false" autocomplete="off"><datalist id="lmList">${(f.found||[]).map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
+<div class="field"><label for="lmName">Name in the Model list</label><input id="lmName" value="${esc(f.name)}" placeholder="Llama 3.3 70B (local)" autocomplete="off"></div>
+<div class="field"><label for="lmKey">API key <small>(optional; most local servers need none)</small></label><input id="lmKey" type="password" value="" placeholder="${f.hasKey?'A key is saved: type to replace it':'none'}" autocomplete="off" spellcheck="false">${f.hasKey?'<label class="chk"><input type="checkbox" id="lmKeyDel"> Remove the saved key</label>':''}</div>
+<div class="field"><label for="lmConc">Calls at once</label><input id="lmConc" type="number" min="1" max="16" value="${f.concurrency||2}"><small class="note">Keep it low on one GPU; raise it if the server runs requests in parallel.</small></div>
+<div class="field"><label class="chk"><input type="checkbox" id="lmJson" ${f.jsonMode!==false?'checked':''}> Ask for a JSON reply (JSON mode)</label><small class="note">Turned off by itself for a call if the server does not support it.</small></div>
+</div>
+<div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="lmFind">Check the server and list its models</button><button class="btn sm primary" type="button" id="lmSave">Save</button><button class="btn sm" type="button" id="lmCancel">Cancel</button><span class="note" id="lmMsg"></span></div>
+${f.found?`<p class="note" style="margin:6px 0 0">${f.found.length?`The server offers ${f.found.length} model${f.found.length>1?'s':''}: ${f.found.slice(0,12).map(x=>`<button class="linkbtn" type="button" data-lmpick="${esc(x)}">${esc(x)}</button>`).join(', ')}${f.found.length>12?' and more in the Model field\'s list':''}.`:'The server answered but lists no models. Type the model name it expects.'}</p>`:''}
+${f.err?`<div class="errbox">${esc(f.err)}${f.canForce?' <button class="btn sm" type="button" id="lmForce">Save anyway</button>':''}</div>`:''}</div>`;
+}
+function lmRead(){const f=LM_FORM;Object.assign(f,{baseUrl:$('#lmUrl').value.trim(),model:$('#lmModel').value.trim(),name:$('#lmName').value.trim(),key:$('#lmKey').value.trim(),keyDel:!!$('#lmKeyDel')?.checked,concurrency:+$('#lmConc').value||2,jsonMode:$('#lmJson').checked});return f;}
+async function lmCheck(){
+  const f=lmRead();
+  const r=await fetch('/api/local-models/check',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({baseUrl:f.baseUrl,apiKey:f.key,id:f.id})});
+  let j=null;try{j=await r.json();}catch{}
+  if(!j||j.error)throw new Error(j?.error?.message||'HTTP '+r.status);
+  f.baseUrl=j.baseUrl;f.found=j.models||[];
+  if(!f.model&&f.found.length===1)f.model=f.found[0];
+  return f;
+}
+async function lmSave(force){
+  const f=lmRead();f.err='';f.canForce=false;
+  if(!f.baseUrl||!f.model){f.err='Add the server address and the model name.';renderSettings();return;}
+  if(!force){
+    $('#lmMsg').innerHTML='<span class="spin"></span> Checking the server…';$('#lmSave').disabled=true;
+    try{await lmCheck();}catch(e){f.err=e.message+' You can save it anyway if the server is just not running right now.';f.canForce=true;renderSettings();return;}
+    if(f.found.length&&!f.found.includes(f.model)){f.err=`The server does not list a model called "${f.model}". Pick one from the list above, or save anyway if the server loads models by name on demand.`;f.canForce=true;renderSettings();return;}
+  }
+  const keep=(CONF.localModels||[]).map(m=>({id:m.id,name:m.name,baseUrl:m.baseUrl,model:m.model,jsonMode:m.jsonMode,concurrency:m.concurrency}));
+  const entry={...(f.i>=0?{id:f.id}:{}),name:f.name||f.model,baseUrl:f.baseUrl,model:f.model,jsonMode:f.jsonMode,concurrency:f.concurrency,...(f.key?{apiKey:f.key}:f.keyDel?{apiKey:''}:{})};
+  if(f.i>=0)keep[f.i]=entry;else keep.push(entry);
+  try{await saveConf({localModels:keep});await loadConf();}catch(e){f.err=e.message;renderSettings();return;}
+  LM_FORM=null;applyLocalModels();renderSettings(['okbox',`Saved. "${entry.name}" is in the Model list now.`]);
+}
+$('#mBody').addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;
+  const id=t.id,list=CONF?.localModels||[];
+  if(id==='lmAdd'){LM_FORM={i:-1,baseUrl:'',model:'',name:'',concurrency:2,jsonMode:true};renderSettings();$('#lmUrl')?.focus();return;}
+  if(t.dataset.lmedit!==undefined){const i=+t.dataset.lmedit;LM_FORM={i,...list[i]};renderSettings();return;}
+  if(id==='lmCancel'){LM_FORM=null;renderSettings();return;}
+  if(id==='lmDone'){closeModal();return;}
+  if(t.dataset.lmpick!==undefined){lmRead();LM_FORM.model=t.dataset.lmpick;if(!LM_FORM.name)LM_FORM.name=t.dataset.lmpick;renderSettings();return;}
+  if(id==='lmFind'){
+    lmRead();$('#lmMsg').innerHTML='<span class="spin"></span> Asking the server which models it has…';t.disabled=true;
+    try{await lmCheck();LM_FORM.err='';}catch(err){LM_FORM.err=err.message;LM_FORM.found=null;LM_FORM.canForce=false;}
+    renderSettings();return;
+  }
+  if(id==='lmSave'){await lmSave(false);return;}
+  if(id==='lmForce'){await lmSave(true);return;}
+  if(t.dataset.lmdel!==undefined){
+    const m=list[+t.dataset.lmdel];if(!m||!confirm(`Remove "${m.name}" from the Model list? Reports made with it keep their results.`))return;
+    t.disabled=true;
+    try{await saveConf({localModels:list.filter(x=>x.id!==m.id).map(x=>({id:x.id,name:x.name,baseUrl:x.baseUrl,model:x.model,jsonMode:x.jsonMode,concurrency:x.concurrency}))});await loadConf();}
+    catch(err){renderSettings(['errbox',err.message]);return;}
+    applyLocalModels();renderSettings(['okbox',`Removed "${m.name}".`]);
+  }
+});
+$('#settingsBtn').addEventListener('click',()=>openSettings(false));
 
 /* ---------------- floating window ---------------- */
 let MODAL_ABORT=null;
@@ -1193,4 +1301,6 @@ loadKB().then(()=>{
   docs().then(m=>{if(!m){DOCS.unavailable='docs connector unavailable in this view, using bundled snapshot';renderKbStatus();}});
 });
 showHome();
+// local mode and the server edition: local models in the Model list, and the first-start window once
+if(IS_LOCAL())loadConf().then(c=>{applyLocalModels();if(c?.firstStart&&c.canEdit)openSettings(true);});
 }

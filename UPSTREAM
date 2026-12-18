@@ -1,6 +1,6 @@
 {
   "repo": "josueportillo/cortex-reports",
-  "ref": "claude/expanded-report",
-  "commit": "e2642acc568933328b80e7989d00ee12dc1f3360",
-  "syncedAt": "2026-12-16"
+  "ref": "claude/local-models",
+  "commit": "95d1b4a7663549394df7063d4d4f09282c38247a",
+  "syncedAt": "2026-12-18"
 }

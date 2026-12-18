@@ -45,6 +45,60 @@
       </section>
 
       <section class="card">
+        <h2>Local models</h2>
+        <p class="note">
+          Models you run yourself behind an OpenAI-compatible API: Ollama, LM Studio, vLLM, llama.cpp server,
+          LocalAI and others. Add as many as you like; each shows up in the model picker next to the provider
+          models, and can be the default model above. The server makes the calls, so the address must work
+          from the server: in Docker Compose, a model on the Docker host is
+          <code>http://host.docker.internal:11434/v1</code> (Ollama).
+        </p>
+        <table id="locals"></table>
+        <h3 id="lTitle" style="margin-top: 14px">Add a local model</h3>
+        <div class="row">
+          <div>
+            <label for="lUrl">Server address</label
+            ><input id="lUrl" placeholder="http://host.docker.internal:11434/v1" autocomplete="off" />
+          </div>
+          <div>
+            <label for="lModel">Model (the name its server knows it by)</label
+            ><input id="lModel" list="lFound" placeholder="llama3.3:70b" autocomplete="off" /><datalist
+              id="lFound"
+            ></datalist>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="lName">Name in the model picker</label
+            ><input id="lName" placeholder="Llama 3.3 70B (local)" autocomplete="off" />
+          </div>
+          <div>
+            <label for="lKey">API key (optional)</label
+            ><input id="lKey" type="password" placeholder="most local servers need none" autocomplete="off" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="lConc">Calls at once</label
+            ><input id="lConc" type="number" min="1" max="16" value="2" />
+          </div>
+          <div>
+            <label
+              ><input id="lJson" type="checkbox" checked style="width: auto" /> Ask for a JSON reply (JSON
+              mode)</label
+            >
+            <p class="note" style="margin: 0">Turned off for a call by itself if the server refuses it.</p>
+          </div>
+        </div>
+        <div class="row" style="margin-top: 8px">
+          <button class="btn shrink" id="lCheck" type="button">Check the server</button>
+          <button class="btn primary shrink" id="lSave" type="button">Add</button>
+          <button class="btn shrink hidden" id="lCancel" type="button">Cancel</button>
+        </div>
+        <div class="msg" id="lMsg"></div>
+      </section>
+
+      <section class="card">
         <h2>People</h2>
         <table id="users"></table>
         <details>
@@ -115,9 +169,14 @@
         gemini: 'Google Gemini',
         deepseek: 'DeepSeek',
       };
+      const LABEL = (p) => (p === 'local' ? 'Local' : PROV[p]);
+      let LOCALS = [];
+      let LEDIT = null; // id of the local model being edited, null when adding
 
       async function load() {
         [S, ME] = await Promise.all([api('admin/settings'), api('auth/me')]);
+        LOCALS = (await api('config')).localModels || [];
+        renderLocals();
         $('#providers').innerHTML =
           '<tr><th>Provider</th><th>Key</th><th></th></tr>' +
           S.providers
@@ -140,10 +199,10 @@
           ? S.models
               .map(
                 (m) =>
-                  `<option value="${esc(m.id)}" ${m.id === S.defaultModel ? 'selected' : ''}>${esc(PROV[m.provider])}: ${esc(m.label)}</option>`,
+                  `<option value="${esc(m.id)}" ${m.id === S.defaultModel ? 'selected' : ''}>${esc(LABEL(m.provider))}: ${esc(m.label)}</option>`,
               )
               .join('')
-          : '<option value="">No model yet: add a provider key above</option>';
+          : '<option value="">No model yet: add a provider key or a local model</option>';
         $('#custom').innerHTML = S.customModels.length
           ? '<tr><th>Provider</th><th>Model ID</th><th>Name</th><th></th></tr>' +
             S.customModels
@@ -183,9 +242,136 @@
           `Database: ${S.database === 'postgres' ? 'PostgreSQL' : 'SQLite'}. Master key: ${S.masterKey === 'env' ? 'from CCA_MASTER_KEY' : 'master.key file in the data folder'}.`;
       }
 
+      function renderLocals() {
+        $('#locals').innerHTML = LOCALS.length
+          ? '<tr><th>Name</th><th>Model</th><th>Server</th><th></th></tr>' +
+            LOCALS.map(
+              (m) =>
+                `<tr><td>${esc(m.name)}</td><td><code>${esc(m.model)}</code></td><td>${esc(m.baseUrl)}<br><span class="note">${m.concurrency} at once${m.jsonMode ? '' : ', JSON mode off'}${m.hasKey ? ', API key saved' : ''}</span></td><td><button class="btn sm" data-ledit="${esc(m.id)}" type="button">Edit</button> <button class="btn sm danger" data-ldel="${esc(m.id)}" type="button">Remove</button></td></tr>`,
+            ).join('')
+          : '<tr><td class="note">No local models yet.</td></tr>';
+      }
+      const slim = (m) => ({
+        id: m.id,
+        name: m.name,
+        baseUrl: m.baseUrl,
+        model: m.model,
+        jsonMode: m.jsonMode,
+        concurrency: m.concurrency,
+      });
+      function localForm(m) {
+        LEDIT = m ? m.id : null;
+        $('#lUrl').value = m ? m.baseUrl : '';
+        $('#lModel').value = m ? m.model : '';
+        $('#lName').value = m ? m.name : '';
+        $('#lKey').value = '';
+        $('#lKey').placeholder =
+          m && m.hasKey ? 'a key is saved: type to replace it' : 'most local servers need none';
+        $('#lConc').value = m ? m.concurrency : 2;
+        $('#lJson').checked = m ? m.jsonMode : true;
+        $('#lFound').innerHTML = '';
+        $('#lTitle').textContent = m ? 'Edit ' + m.name : 'Add a local model';
+        $('#lSave').textContent = m ? 'Save changes' : 'Add';
+        $('#lCancel').classList.toggle('hidden', !m);
+        say($('#lMsg'), '');
+      }
+      async function checkLocal() {
+        const r = await api('local-models/check', {
+          baseUrl: $('#lUrl').value.trim(),
+          apiKey: $('#lKey').value.trim(),
+          id: LEDIT || '',
+        });
+        $('#lUrl').value = r.baseUrl;
+        $('#lFound').innerHTML = r.models.map((x) => `<option value="${esc(x)}"></option>`).join('');
+        if (!$('#lModel').value.trim() && r.models.length === 1) $('#lModel').value = r.models[0];
+        return r;
+      }
+      $('#lCheck').addEventListener('click', async (e) => {
+        e.target.disabled = true;
+        say($('#lMsg'), 'Asking the server which models it has…');
+        try {
+          const r = await checkLocal();
+          say(
+            $('#lMsg'),
+            r.models.length
+              ? `The server answered. It offers: ${r.models.slice(0, 15).join(', ')}${r.models.length > 15 ? '…' : ''}`
+              : 'The server answered but lists no models. Type the model name it expects.',
+            'ok',
+          );
+        } catch (err) {
+          say($('#lMsg'), err.message, 'err');
+        } finally {
+          e.target.disabled = false;
+        }
+      });
+      $('#lSave').addEventListener('click', async (e) => {
+        const model = $('#lModel').value.trim();
+        if (!$('#lUrl').value.trim() || !model)
+          return say($('#lMsg'), 'Add the server address and the model name.', 'err');
+        const btn = e.target;
+        btn.disabled = true;
+        say($('#lMsg'), 'Checking the server…');
+        try {
+          let r;
+          try {
+            r = await checkLocal();
+          } catch (err) {
+            if (!confirm(err.message + '\n\nSave it anyway? (for a server that is not running right now)'))
+              throw err;
+          }
+          if (r && r.models.length && !r.models.includes(model))
+            if (!confirm(`The server does not list a model called "${model}". Save it anyway?`))
+              throw new Error('Not saved. Pick one of: ' + r.models.slice(0, 15).join(', '));
+          const key = $('#lKey').value.trim();
+          const entry = {
+            ...(LEDIT ? { id: LEDIT } : {}),
+            name: $('#lName').value.trim() || model,
+            baseUrl: $('#lUrl').value.trim(),
+            model,
+            concurrency: Number($('#lConc').value) || 2,
+            jsonMode: $('#lJson').checked,
+            ...(key ? { apiKey: key } : {}),
+          };
+          const list = LOCALS.map(slim);
+          const i = list.findIndex((m) => m.id === LEDIT);
+          if (i >= 0) list[i] = entry;
+          else list.push(entry);
+          const c = await api('config', { localModels: list });
+          localForm(null);
+          say($('#lMsg'), `Saved. "${entry.name}" is in the model picker now.`, 'ok');
+          LOCALS = c.localModels || [];
+          await load();
+        } catch (err) {
+          say($('#lMsg'), err.message, 'err');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+      $('#lCancel').addEventListener('click', () => localForm(null));
+
       document.addEventListener('click', (e) => {
         const t = e.target;
-        if (t.dataset.save) {
+        if (t.dataset.ledit) {
+          localForm(LOCALS.find((m) => m.id === t.dataset.ledit));
+          $('#lUrl').focus();
+        } else if (t.dataset.ldel) {
+          const m = LOCALS.find((x) => x.id === t.dataset.ldel);
+          if (
+            !m ||
+            !confirm(`Remove "${m.name}" from the model picker? Reports made with it keep their results.`)
+          )
+            return;
+          busy(
+            t,
+            $('#lMsg'),
+            async () => {
+              await api('config', { localModels: LOCALS.filter((x) => x.id !== m.id).map(slim) });
+              if (LEDIT === m.id) localForm(null);
+              await load();
+            },
+            'Removed.',
+          );
+        } else if (t.dataset.save) {
           const key = $(`input[data-k="${t.dataset.save}"]`).value.trim();
           if (!key) return say($('#provMsg'), 'Paste the key first.', 'err');
           busy(
