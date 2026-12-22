@@ -63,7 +63,7 @@ jobs:
         working-directory: deploy/compose
         run: docker compose --profile https --profile postgres logs --no-color
 
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
         if: hashFiles('deploy/helm/**/Chart.yaml') != ''
       - name: Helm lint and kubeconform
         if: hashFiles('deploy/helm/**/Chart.yaml') != ''
@@ -120,7 +120,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
       - uses: helm/kind-action@v1
         with:
           cluster_name: cca
